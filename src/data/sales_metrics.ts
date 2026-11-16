@@ -67,11 +67,12 @@ export const SALES_SECTIONS: SalesSection[] = [
       f.kind === 'rate' ? p(f.id, f.label) : n(f.id, f.label, f.unit ? { unit: f.unit } : {})),
   })),
   {
-    // Whole-company totals (Enwil + Tejas + everyone else), per meeting type.
+    // Whole-company totals, filled automatically from the Enwil and Tejas trackers (see meetingTrackers.ts).
     key: 'meeting_tracker', title: 'Meeting Tracker (Company Total)',
     metrics: [
       n('SO36', 'Booked via LinkedIn'), n('SO37', 'Booked via Cold Email'), n('SO38', 'Booked via Referral'),
-      n('SO39', 'Booked via Other'), n('SO56', 'Booked via Website | AI'), n('SO40', 'Total Meetings Booked'),
+      n('SO39', 'Booked via Other'), n('SO56', 'Booked via Website | AI'), n('SO57', 'Booked via WA'), n('SO58', 'Booked via TJ'),
+      n('SO40', 'Total Meetings Booked'),
       n('SO41', 'Meetings Completed'), n('SO42', 'No-Show / Rescheduled'), p('SO43', 'Completion Rate'),
       n('SO44', 'Proposals Sent'), n('SO45', 'Follow-ups Sent'), n('SO46', 'Conversions (New Clients)'),
       p('SO47', 'Conversion Rate'), n('SO48', 'Average Deal Size', { unit: '₹' }), n('SO49', 'Total Revenue Closed', { unit: '₹' }),

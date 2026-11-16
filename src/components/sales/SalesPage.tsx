@@ -1,5 +1,5 @@
 import { getTodayIST } from '@/utils/dateUtils'
-import { MEETING_TRACKERS, ENWIL_MEETINGS, TEJAS_MEETINGS, meetingTrackerFields, meetingTrackerStoredIds, deriveMeetingTracker } from '@/data/meetingTrackers'
+import { MEETING_TRACKERS, ENWIL_MEETINGS, TEJAS_MEETINGS, meetingTrackerFields, meetingTrackerStoredIds, deriveMeetingTracker, deriveCompanyTracker, COMPANY_TRACKER_FIELDS, COMPANY_SOURCES, COMPANY_RETIRED_SOURCE_ID, COMPANY_TOTAL_SOURCE_IDS } from '@/data/meetingTrackers'
 import React, { useState, useEffect, useMemo } from 'react'
 import { supabase } from "@/integrations/supabase/client"
 import { useAuth } from "@/lib/auth"
@@ -128,7 +128,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
           shirin_outreach: { SO18: flat.SO18, SO19: flat.SO19, SO20: flat.SO20, SO21: flat.SO21, SO22: flat.SO22, SO23: flat.SO23, SO24: flat.SO24, SO25: flat.SO25, SO26: flat.SO26, SO27: flat.SO27, SO28: flat.SO28 },
           cold_email: { SO29: flat.SO29, SO30: flat.SO30, SO31: flat.SO31, SO32: flat.SO32, SO33: flat.SO33, SO34: flat.SO34, SO35: flat.SO35, SO50: flat.SO50, SO51: flat.SO51, SO53: flat.SO53, SO55: flat.SO55 },
           ...Object.fromEntries(MEETING_TRACKERS.map(cfg => [cfg.key, Object.fromEntries(meetingTrackerStoredIds(cfg).map(id => [id, flat[id]]))])),
-          meeting_tracker: { SO36: flat.SO36, SO37: flat.SO37, SO38: flat.SO38, SO39: flat.SO39, SO56: flat.SO56, SO40: flat.SO40, SO41: flat.SO41, SO42: flat.SO42, SO43: flat.SO43, SO44: flat.SO44, SO45: flat.SO45, SO46: flat.SO46, SO47: flat.SO47, SO48: flat.SO48, SO49: flat.SO49 }
+          meeting_tracker: { SO36: flat.SO36, SO37: flat.SO37, SO38: flat.SO38, SO39: flat.SO39, SO56: flat.SO56, SO57: flat.SO57, SO58: flat.SO58, SO40: flat.SO40, SO41: flat.SO41, SO42: flat.SO42, SO43: flat.SO43, SO44: flat.SO44, SO45: flat.SO45, SO46: flat.SO46, SO47: flat.SO47, SO48: flat.SO48, SO49: flat.SO49 }
         })
       } else {
         setFormData({
@@ -256,15 +256,6 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
     }),
     enwil_meetings: d => deriveMeetingTracker(ENWIL_MEETINGS, d),
     tejas_meetings: d => deriveMeetingTracker(TEJAS_MEETINGS, d),
-    meeting_tracker: d => {
-      const totalBooked = getSum(d.SO36, d.SO37, d.SO38, d.SO39, d.SO56)
-      return {
-        SO40: totalBooked,
-        SO43: getRate(d.SO41, totalBooked),
-        SO47: getRate(d.SO46, totalBooked),
-        SO49: (parseFloat(d.SO46) || 0) * (parseFloat(d.SO48) || 0),
-      }
-    },
   }
 
   const updateMetric = (section: string, metric: string, value: string) => {
@@ -277,10 +268,19 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
       const updatedSection = { ...rawSection, ...(DERIVED_FIELDS[section]?.(rawSection) ?? {}) }
       const updated = { ...prev, [section]: updatedSection }
 
+      // The company-total meeting tracker is not typed in: any change to the Enwil or Tejas tracker
+      // refreshes it, in the form and in the same save.
+      const feedsCompany = section === 'enwil_meetings' || section === 'tejas_meetings'
+      const companySection = feedsCompany
+        ? { ...(prev.meeting_tracker || {}), ...deriveCompanyTracker(updated.enwil_meetings || {}, updated.tejas_meetings || {}, prev.meeting_tracker || {}) }
+        : null
+      if (companySection) updated.meeting_tracker = companySection
+
       const weekInfo = weekOptions.find(w => w.weekStart === selectedWeek)
 
       triggerSave({
         [section]: updatedSection,
+        ...(companySection ? { meeting_tracker: companySection } : {}),
         week_end: weekInfo?.weekEnd || getWeekEnd(selectedWeek),
         week_label: weekInfo?.label || getWeekLabel(selectedWeek),
         submitted_by: user?.id
@@ -310,7 +310,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
     
     const totalMeetings = mtdData.reduce((acc, h) => {
       const flat = { ...(h.tj_outreach as Record<string, unknown> ?? {}), ...(h.jahnvi_outreach as Record<string, unknown> ?? {}), ...(h.shirin_outreach as Record<string, unknown> ?? {}), ...(h.cold_email as Record<string, unknown> ?? {}), ...(h.meeting_tracker as Record<string, unknown> ?? {}) }
-      return acc + (readSalesNum(flat, 'SO40') ?? ['SO36', 'SO37', 'SO38', 'SO39', 'SO56'].reduce((sum, id) => sum + (readSalesNum(flat, id) ?? 0), 0))
+      return acc + (readSalesNum(flat, 'SO40') ?? COMPANY_TOTAL_SOURCE_IDS.reduce((sum, id) => sum + (readSalesNum(flat, id) ?? 0), 0))
     }, 0)
     
     const totalHotLeads = mtdData.reduce((acc, h) => {
@@ -327,7 +327,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
     
     const revenue = mtdData.reduce((acc, h) => {
       const flat = { ...(h.tj_outreach as Record<string, unknown> ?? {}), ...(h.jahnvi_outreach as Record<string, unknown> ?? {}), ...(h.shirin_outreach as Record<string, unknown> ?? {}), ...(h.cold_email as Record<string, unknown> ?? {}), ...(h.meeting_tracker as Record<string, unknown> ?? {}) }
-      return acc + ((readSalesNum(flat, 'SO46') ?? 0) * (readSalesNum(flat, 'SO48') ?? 0))
+      return acc + (readSalesNum(flat, 'SO49') ?? ((readSalesNum(flat, 'SO46') ?? 0) * (readSalesNum(flat, 'SO48') ?? 0)))
     }, 0)
 
     const chartData = [...salesHistory].reverse().map(h => {
@@ -675,77 +675,34 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                   )
                 })}
 
-                {/* Meeting Tracker Section — whole-company totals */}
+                {/* Meeting Tracker (Company Total) — filled automatically from the Enwil and Tejas trackers */}
                 <AccordionItem value="meetings" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Meeting Tracker (Company Total)</AccordionTrigger>
-                  <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO36 - Booked via LinkedIn</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO36 || ''} onChange={e => updateMetric('meeting_tracker', 'SO36', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO37 - Booked via Cold Email</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO37 || ''} onChange={e => updateMetric('meeting_tracker', 'SO37', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO38 - Booked via Referral</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO38 || ''} onChange={e => updateMetric('meeting_tracker', 'SO38', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO39 - Booked via Other</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO39 || ''} onChange={e => updateMetric('meeting_tracker', 'SO39', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO56 - Booked via Website | AI</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO56 || ''} onChange={e => updateMetric('meeting_tracker', 'SO56', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO40 - Total Meetings Booked</Label>
-                      <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
-                        {getSum(formData.meeting_tracker.SO36, formData.meeting_tracker.SO37, formData.meeting_tracker.SO38, formData.meeting_tracker.SO39, formData.meeting_tracker.SO56)}
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO41 - Meetings Completed</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO41 || ''} onChange={e => updateMetric('meeting_tracker', 'SO41', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO42 - No-Show / Rescheduled</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO42 || ''} onChange={e => updateMetric('meeting_tracker', 'SO42', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO43 - Completion Rate</Label>
-                      <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
-                        {getRate(formData.meeting_tracker.SO41, getSum(formData.meeting_tracker.SO36, formData.meeting_tracker.SO37, formData.meeting_tracker.SO38, formData.meeting_tracker.SO39, formData.meeting_tracker.SO56))}%
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO44 - Proposals Sent</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO44 || ''} onChange={e => updateMetric('meeting_tracker', 'SO44', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO45 - Follow-ups Sent</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO45 || ''} onChange={e => updateMetric('meeting_tracker', 'SO45', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO46 - Conversions (New Clients)</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO46 || ''} onChange={e => updateMetric('meeting_tracker', 'SO46', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO47 - Conversion Rate</Label>
-                      <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
-                        {getRate(formData.meeting_tracker.SO46, getSum(formData.meeting_tracker.SO36, formData.meeting_tracker.SO37, formData.meeting_tracker.SO38, formData.meeting_tracker.SO39, formData.meeting_tracker.SO56))}%
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO48 - Average Deal Size ₹</Label>
-                      <Input type="number" value={formData.meeting_tracker.SO48 || ''} onChange={e => updateMetric('meeting_tracker', 'SO48', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO49 - Total Revenue Closed</Label>
-                      <div className="h-10 bg-gold/10 border border-gold/30 rounded-md flex items-center px-3 font-bold text-lg text-gold">
-                        ₹{( (parseFloat(formData.meeting_tracker.SO46) || 0) * (parseFloat(formData.meeting_tracker.SO48) || 0) ).toLocaleString()}
-                      </div>
+                  <AccordionContent className="p-4 space-y-4">
+                    <p className="text-xs font-semibold text-muted-foreground">Filled automatically from the Enwil and Tejas meetings above. Edit those, not these.</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[
+                        ...COMPANY_TRACKER_FIELDS.slice(0, COMPANY_SOURCES.length),
+                        // Retired source: only shown for a week that still has a number in it.
+                        ...((parseFloat(formData.meeting_tracker[COMPANY_RETIRED_SOURCE_ID]) || 0) !== 0
+                          ? [{ id: COMPANY_RETIRED_SOURCE_ID, label: 'Booked via Other (old)', kind: 'input' as const }]
+                          : []),
+                        ...COMPANY_TRACKER_FIELDS.slice(COMPANY_SOURCES.length),
+                      ].map(f => {
+                        const value = parseFloat(formData.meeting_tracker[f.id]) || 0
+                        return (
+                          <div key={f.id} className="space-y-1.5">
+                            <Label className="text-xs font-bold uppercase opacity-60">{f.id} - {f.label}{f.kind === 'input' && f.unit ? ` ${f.unit}` : ''}</Label>
+                            {f.kind === 'revenue' ? (
+                              <div className="h-10 bg-gold/10 border border-gold/30 rounded-md flex items-center px-3 font-bold text-lg text-gold">₹{value.toLocaleString()}</div>
+                            ) : (
+                              <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
+                                {f.kind === 'rate' ? `${value}%` : f.unit === '₹' ? `₹${value.toLocaleString()}` : value}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                   </AccordionContent>
                 </AccordionItem>
@@ -823,6 +780,8 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                       <TableHead>Referral</TableHead>
                       <TableHead>Other</TableHead>
                       <TableHead>Website | AI</TableHead>
+                      <TableHead>WA</TableHead>
+                      <TableHead>TJ</TableHead>
                       <TableHead className="text-gold">Total Booked</TableHead>
                       <TableHead>Completed</TableHead>
                       <TableHead>No-Show</TableHead>
@@ -838,7 +797,9 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                       const r = readSalesNum(flat, 'SO38') ?? 0
                       const o = readSalesNum(flat, 'SO39') ?? 0
                       const w = readSalesNum(flat, 'SO56') ?? 0
-                      const booked = readSalesNum(flat, 'SO40') ?? (l + ce + r + o + w > 0 ? l + ce + r + o + w : 0)
+                      const wa = readSalesNum(flat, 'SO57') ?? 0
+                      const tj = readSalesNum(flat, 'SO58') ?? 0
+                      const booked = readSalesNum(flat, 'SO40') ?? (l + ce + r + o + w + wa + tj > 0 ? l + ce + r + o + w + wa + tj : 0)
 
                       return (
                       <TableRow key={h.id}>
@@ -848,6 +809,8 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                         <TableCell className="font-medium">{r}</TableCell>
                         <TableCell className="font-medium">{o}</TableCell>
                         <TableCell className="font-medium">{w}</TableCell>
+                        <TableCell className="font-medium">{wa}</TableCell>
+                        <TableCell className="font-medium">{tj}</TableCell>
                         <TableCell className="font-black text-gold">{booked}</TableCell>
                         <TableCell className="font-medium">{readSalesNum(flat, 'SO41') ?? 0}</TableCell>
                         <TableCell className="font-medium">{readSalesNum(flat, 'SO42') ?? 0}</TableCell>
@@ -857,7 +820,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     )})}
                     {salesHistory.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={11} className="text-center py-20 text-muted-foreground italic">No meeting history recorded.</TableCell>
+                        <TableCell colSpan={13} className="text-center py-20 text-muted-foreground italic">No meeting history recorded.</TableCell>
                       </TableRow>
                     )}
                   </TableBody>

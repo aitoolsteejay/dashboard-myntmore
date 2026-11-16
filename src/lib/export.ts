@@ -289,6 +289,8 @@ function buildSalesSheet(rows: any[]) {
     SO38: 'Meetings: Via Referral',
     SO39: 'Meetings: Via Other',
     SO56: 'Meetings: Via Website | AI',
+    SO57: 'Meetings: Via WA',
+    SO58: 'Meetings: Via TJ',
     SO40: 'Meetings: Total Booked',
     SO41: 'Meetings: Completed',
     SO42: 'Meetings: No-Show / Rescheduled',

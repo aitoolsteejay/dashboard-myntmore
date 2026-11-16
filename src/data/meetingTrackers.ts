@@ -140,3 +140,70 @@ export const MEETING_TRACKER_AVG_DEAL: [string, string, string][] = MEETING_TRAC
 )
 
 export const MEETING_TRACKER_NO_SHOW_IDS: string[] = MEETING_TRACKERS.map(cfg => cfg.noShowId)
+
+// ---------------------------------------------------------------------------------------------
+// Company total. "Meeting Tracker (Company Total)" is no longer typed in: it is filled from the
+// Enwil and Tejas trackers whenever either is saved. Each company source adds the matching source
+// of both trackers (WA from both, TJ from Tejas only). SO39 "Booked via Other" is the retired
+// source: it stays in old weeks (and on the dashboard) so history still adds up, but it is not
+// part of the new maths and is never overwritten.
+// ---------------------------------------------------------------------------------------------
+
+// Company source id -> [Enwil source id, Tejas source id] (undefined = that tracker has no such source).
+export const COMPANY_SOURCES: { id: string; label: string; enwil?: string; tejas?: string }[] = [
+  { id: 'SO36', label: 'Booked via LinkedIn', enwil: 'SE01', tejas: 'ST01' },
+  { id: 'SO37', label: 'Booked via Cold Email', enwil: 'SE02', tejas: 'ST02' },
+  { id: 'SO38', label: 'Booked via Referral', enwil: 'SE03', tejas: 'ST03' },
+  { id: 'SO56', label: 'Booked via Website | AI', enwil: 'SE05', tejas: 'ST05' },
+  { id: 'SO57', label: 'Booked via WA', enwil: 'SE07', tejas: 'ST07' },
+  { id: 'SO58', label: 'Booked via TJ', tejas: 'ST08' },
+]
+export const COMPANY_RETIRED_SOURCE_ID = 'SO39'
+
+// Every company id that makes up the total (new sources, plus the retired one so old weeks still add up).
+export const COMPANY_TOTAL_SOURCE_IDS: string[] = [...COMPANY_SOURCES.map(s => s.id), COMPANY_RETIRED_SOURCE_ID]
+
+export interface CompanyTrackerField { id: string; label: string; kind: MeetingTrackerFieldKind; unit?: string }
+
+// The company tracker's fields in display order, for the read-only entry tiles. SO39 is shown only
+// when the week has a value (history), so it is not listed here.
+export const COMPANY_TRACKER_FIELDS: CompanyTrackerField[] = [
+  ...COMPANY_SOURCES.map(s => ({ id: s.id, label: s.label, kind: 'input' as const })),
+  { id: 'SO40', label: 'Total Meetings Booked', kind: 'sum' },
+  { id: 'SO41', label: 'Meetings Completed', kind: 'input' },
+  { id: 'SO42', label: 'No-Show / Rescheduled', kind: 'input' },
+  { id: 'SO43', label: 'Completion Rate', kind: 'rate' },
+  { id: 'SO44', label: 'Proposals Sent', kind: 'input' },
+  { id: 'SO45', label: 'Follow-ups Sent', kind: 'input' },
+  { id: 'SO46', label: 'Conversions (New Clients)', kind: 'input' },
+  { id: 'SO47', label: 'Conversion Rate', kind: 'rate' },
+  { id: 'SO48', label: 'Average Deal Size', kind: 'input', unit: '₹' },
+  { id: 'SO49', label: 'Total Revenue Closed', kind: 'revenue', unit: '₹' },
+]
+
+// Company values from the two trackers' saved sections. `existing` is the week's current company
+// section: its retired "Other" number is counted in the total but left untouched.
+export function deriveCompanyTracker(
+  enwil: Record<string, unknown>,
+  tejas: Record<string, unknown>,
+  existing: Record<string, unknown> = {},
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const s of COMPANY_SOURCES) {
+    out[s.id] = (s.enwil ? num(enwil[s.enwil]) : 0) + (s.tejas ? num(tejas[s.tejas]) : 0)
+  }
+  const total = COMPANY_SOURCES.reduce((sum, s) => sum + out[s.id], 0) + num(existing[COMPANY_RETIRED_SOURCE_ID])
+  const both = (e: string, t: string) => num(enwil[e]) + num(tejas[t])
+  out.SO40 = total
+  out.SO41 = both(ENWIL_MEETINGS.completedId, TEJAS_MEETINGS.completedId)
+  out.SO42 = both(ENWIL_MEETINGS.noShowId, TEJAS_MEETINGS.noShowId)
+  out.SO44 = both(ENWIL_MEETINGS.proposalsId, TEJAS_MEETINGS.proposalsId)
+  out.SO45 = both(ENWIL_MEETINGS.followUpsId, TEJAS_MEETINGS.followUpsId)
+  out.SO46 = both(ENWIL_MEETINGS.conversionsId, TEJAS_MEETINGS.conversionsId)
+  out.SO49 = both(ENWIL_MEETINGS.revenueId, TEJAS_MEETINGS.revenueId)
+  out.SO43 = rate(out.SO41, total)
+  out.SO47 = rate(out.SO46, total)
+  // Average deal size is revenue ÷ conversions (the sum of the two trackers' revenue).
+  out.SO48 = out.SO46 > 0 ? Math.round(out.SO49 / out.SO46) : 0
+  return out
+}

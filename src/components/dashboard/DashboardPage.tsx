@@ -18,7 +18,7 @@ import { CampaignMonthTable } from "../monday/CampaignMonthTable"
 import { EditCampaignModal } from "../monday/EditCampaignModal"
 import { CONTENT_METRICS, LEADGEN_METRICS, ALL_METRICS, Metric } from "@/data/metrics"
 import { orderMetricsByGroup } from "@/utils/metricOrder"
-import { MEETING_TRACKERS } from "@/data/meetingTrackers"
+import { MEETING_TRACKERS, COMPANY_TOTAL_SOURCE_IDS } from "@/data/meetingTrackers"
 import { customMetricToMetric } from "@/hooks/useEffectiveMetrics"
 import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
@@ -1103,8 +1103,8 @@ export function DashboardPage() {
       if (section === 'meeting_tracker') {
         const num = (id: string) => { const v = Number((sec as any)[id]); return isNaN(v) ? 0 : v }
         const has = (id: string) => (sec as any)[id] !== undefined && (sec as any)[id] !== null && (sec as any)[id] !== ''
-        if (!has('SO40') && ['SO36', 'SO37', 'SO38', 'SO39', 'SO56'].some(has)) {
-          out.SO40 = (out.SO40 ?? 0) + ['SO36', 'SO37', 'SO38', 'SO39', 'SO56'].reduce((sum, id) => sum + num(id), 0)
+        if (!has('SO40') && COMPANY_TOTAL_SOURCE_IDS.some(has)) {
+          out.SO40 = (out.SO40 ?? 0) + COMPANY_TOTAL_SOURCE_IDS.reduce((sum, id) => sum + num(id), 0)
         }
         if (!has('SO49') && (has('SO46') || has('SO48'))) out.SO49 = (out.SO49 ?? 0) + num('SO46') * num('SO48')
       }

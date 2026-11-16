@@ -12,6 +12,7 @@ Last updated: 11 November 2026. Written from the code in this repository (`dashb
 - **Looking for a page?** Part 4 walks through every screen, top to bottom.
 - **Wondering what a number means?** Part 5 lists every metric, and Part 6 explains how each one is calculated.
 - **Changing something or fixing something?** Parts 7 to 10 cover the database, security, the tech setup and step-by-step playbooks.
+- **Giving Codex a dashboard task?** Use the [Dashboard Prompt Library](DASHBOARD_PROMPT_LIBRARY.md) for copy-ready instructions and verification steps.
 - **Something looks wrong?** Part 11 lists the known quirks and open problems. Check it before assuming a bug is new.
 - **Unknown word?** Part 12 is a glossary.
 
@@ -318,7 +319,7 @@ Blocks, in order:
 7. **Tejas Meetings**
 8. **Meeting Tracker (Company Total)**
 
-The three meeting blocks sit together. **Enwil** and **Tejas** each have the same fields as the Company Total tracker (below), with their own meeting sources: Enwil = LinkedIn, Cold Email, Referral, Website | AI, WA; Tejas = LinkedIn, Cold Email, Referral, Website | AI, WA, TJ. The **Company Total** block is the whole company's meetings by source (LinkedIn, Cold Email, Referral, Other, Website | AI), plus Completed, No-Show, Completion Rate, Proposals, Follow-ups, Conversions, Conversion Rate, Average Deal Size and Total Revenue (₹). The company total is **entered by hand**; it is not calculated from the Enwil and Tejas blocks.
+The three meeting blocks sit together. **Enwil** and **Tejas** each have the full tracker (sources, Total, Completed, No-Show, Completion Rate, Proposals, Follow-ups, Conversions, Conversion Rate, Average Deal Size, Total Revenue). Enwil's sources are LinkedIn, Cold Email, Referral, Website | AI, WA; Tejas's are the same plus TJ. The **Company Total** block is **filled automatically** from those two: each source is the Enwil number plus the Tejas number, and the other fields are added the same way (revenue is summed; average deal size = revenue ÷ conversions; the rates are recalculated). It also lists *Booked via Other*, which only has numbers in older weeks.
 
 Only the Cold Emailing counts (SO50, SO51, SO53, SO55) have targets.
 
@@ -428,7 +429,7 @@ Tabs: **LinkedIn, Instagram, Website** (with an SEO sub-section), **Other Channe
 
 Four tabs:
 
-1. **Weekly Data Entry:** accordion sections for TJ Outreach, Jahnvi (JJ) Outreach, Shirin Outreach, Cold Email (Waalaxy), Cold Emailing, **Enwil Meetings, Tejas Meetings, Meeting Tracker (Company Total)**. Each field shows its ID (for example "SO02 – Conn Requests Sent"). Rates and totals are read-only and calculated.
+1. **Weekly Data Entry:** accordion sections for TJ Outreach, Jahnvi (JJ) Outreach, Shirin Outreach, Cold Email (Waalaxy), Cold Emailing, **Enwil Meetings, Tejas Meetings, Meeting Tracker (Company Total)**. Each field shows its ID (for example "SO02 – Conn Requests Sent"). Rates and totals are read-only and calculated, and the whole **Meeting Tracker (Company Total)** section is read-only: it fills itself from Enwil and Tejas.
 2. **Hot Leads:** a small CRM table (lead, company, source, status, probability, deal value, weighted value). Add, edit by clicking a row, delete with the bin icon. Sources: LinkedIn, Cold Email, Referral, Exhibition, Other. Statuses: New, Contacted, Meeting Booked, Proposal Sent, Negotiation, Won, Lost. The owner defaults to you.
 3. **Dashboard:** month-to-date cards (meetings, hot leads, conversions, conversion rate, revenue) and two charts over the last 8 weeks. "Month to date" here means the real current month, and it ignores the Enwil and Tejas blocks.
 4. **Meeting Tracker:** a read-only table of the last 8 weeks.
@@ -737,9 +738,9 @@ Stored once per week in `sales_weekly_data`, one column per section. Values are 
 | **Cold Emailing** (also `cold_email`) | SO50 Emails Sent (Week) · SO51 Replies · SO52 Reply Rate % · SO53 Positive Replies · SO54 Positive Reply Rate % · SO55 Replied with OOO — these four counts (SO50, 51, 53, 55) can have targets |
 | **Enwil Meetings** (`enwil_meetings`) | SE01 Booked via LinkedIn · SE02 via Cold Email · SE03 via Referral · SE05 via Website \| AI · SE07 via WA · SE06 Total Meetings Booked (auto) · SE08 Meetings Completed · SE09 No-Show / Rescheduled · SE10 Completion Rate % (auto) · SE11 Proposals Sent · SE12 Follow-ups Sent · SE13 Conversions (New Clients) · SE14 Conversion Rate % (auto) · SE15 Average Deal Size ₹ · SE16 Total Revenue Closed ₹ (auto = SE13 × SE15). *SE04 "Booked via Other" is retired: kept in old rows, no longer shown or counted.* |
 | **Tejas Meetings** (`tejas_meetings`) | ST01 Booked via LinkedIn · ST02 via Cold Email · ST03 via Referral · ST05 via Website \| AI · ST07 via WA · ST08 via TJ · ST06 Total Meetings Booked (auto) · ST09 Meetings Completed · ST10 No-Show / Rescheduled · ST11 Completion Rate % (auto) · ST12 Proposals Sent · ST13 Follow-ups Sent · ST14 Conversions (New Clients) · ST15 Conversion Rate % (auto) · ST16 Average Deal Size ₹ · ST17 Total Revenue Closed ₹ (auto = ST14 × ST16). *ST04 "Booked via Other" is retired.* |
-| **Meeting Tracker (Company Total)** (`meeting_tracker`) | SO36 via LinkedIn · SO37 via Cold Email · SO38 via Referral · SO39 via Other · SO56 via Website \| AI · SO40 Total Booked (auto) · SO41 Completed · SO42 No-Show / Rescheduled · SO43 Completion Rate % (auto) · SO44 Proposals Sent · SO45 Follow-ups Sent · SO46 Conversions (New Clients) · SO47 Conversion Rate % (auto) · SO48 Average Deal Size ₹ · SO49 Total Revenue Closed ₹ (auto = SO46 × SO48) |
+| **Meeting Tracker (Company Total)** (`meeting_tracker`) — **filled automatically** from Enwil + Tejas | SO36 via LinkedIn · SO37 via Cold Email · SO38 via Referral · SO56 via Website \| AI · SO57 via WA · SO58 via TJ · SO40 Total Booked · SO41 Completed · SO42 No-Show / Rescheduled · SO43 Completion Rate % · SO44 Proposals Sent · SO45 Follow-ups Sent · SO46 Conversions (New Clients) · SO47 Conversion Rate % · SO48 Average Deal Size ₹ (= SO49 ÷ SO46) · SO49 Total Revenue Closed ₹ (= Enwil revenue + Tejas revenue). *SO39 "Booked via Other" is retired: kept in older weeks (and counted in their total), no longer part of the maths.* |
 
-The meeting "types" are the sources. Company Total: **LinkedIn, Cold Email, Referral, Other, Website | AI.** Enwil: LinkedIn, Cold Email, Referral, Website | AI, **WA**. Tejas: LinkedIn, Cold Email, Referral, Website | AI, **WA, TJ**. (The definitions for Enwil and Tejas live in `src/data/meetingTrackers.ts`.)
+The meeting "types" are the sources. Enwil: LinkedIn, Cold Email, Referral, Website | AI, **WA**. Tejas: the same plus **TJ**. Company Total: those six added together (WA = Enwil + Tejas; TJ = Tejas only), plus the old "Other" in older weeks. The definitions and the add-up rules live in `src/data/meetingTrackers.ts`.
 
 ## 5.6 Which metrics does a client get?
 
@@ -937,6 +938,7 @@ Run SQL in the **Supabase SQL editor**. Almost all files are safe to re-run; the
 | `add_tj_custom_metrics.sql` | Creates the TJ custom metrics table |
 | `add_enwil_tejas_meetings.sql` | Adds the Enwil and Tejas meeting columns to the sales table |
 | `enwil_tejas_meetings_new_fields.sql` | After the Enwil/Tejas trackers got the full field set and new sources: shows weeks with a number under the retired "Other", then recalculates stored totals (choose to move "Other" into WA or drop it) |
+| `meeting_tracker_company_from_trackers.sql` | Fills the Company Total from Enwil + Tejas for weeks saved before it became automatic (backs up first; weeks with no Enwil/Tejas data are untouched) |
 | `add_mm_ads_column.sql` | Adds the MM Ads column |
 | `add_mm_video_pipeline.sql` | Adds the MM Video Pipeline column |
 | `add_monthly_high_scores.sql` | Adds best-month columns to high scores |
@@ -1234,7 +1236,7 @@ This is an honest list, built from reading the code. The live app could not be s
 8. **Cleared targets save as 0**, not blank. Company targets (Sales/TJ/MM) are saved by deleting and re-inserting.
 9. **Records are never lowered** (Part 6.5), so a wrong record stays until corrected in the database. The dashboard also re-scans every client's whole history on each load (slower as data grows).
 10. **Sales tab "Dashboard"** uses the real current month and ignores the Enwil and Tejas blocks.
-11. **The Company Total meeting tracker is typed in**, not the sum of Enwil + Tejas + others. It still has the source "Other" and does not have WA or TJ.
+11. **The Company Total meeting tracker is no longer typed in**: it is refreshed whenever the Enwil or Tejas tracker is saved. Weeks with no Enwil/Tejas numbers keep their old hand-entered company values (read-only now). Editing an Enwil or Tejas number in an old week replaces that week's company numbers with the Enwil + Tejas totals (the old "Other" number stays).
 12. **Team Submission Status** only lists people who have assigned clients.
 13. **The week picker uses the browser time zone** for the Monday calculation; "today" logic uses IST.
 14. **Clients page seeds 8 sample clients** automatically if the clients table is ever empty.
@@ -1320,6 +1322,7 @@ A short history of notable changes (newest first), from the commit history.
 
 | Date | Change |
 |---|---|
+| 16 Nov 2026 | **Meeting Tracker (Company Total) now fills itself** from the Enwil and Tejas trackers; it gains WA and TJ sources, and "Other" is retired |
 | 14 Nov 2026 | Enwil and Tejas meeting trackers now have the full Company-Total field set (completed, no-show, rates, proposals, conversions, deal size, revenue); "Other" retired; Enwil gains **WA**, Tejas gains **WA** and **TJ** |
 | 11 Nov 2026 | Fixed the client detail page not opening (`/clients/$id`), the Monthly Targets link into Settings → Targets, the Happiness Index being summed in Month Comparison, and `[object Object]` in the portal's This Week's Notes |
 | 11 Nov 2026 | Data Entry field order now matches the dashboard (Lead Gen blocks, InMail and Existing Connections fields, campaign Hot Leads before Meetings); added this Bible |
