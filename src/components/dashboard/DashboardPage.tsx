@@ -19,6 +19,7 @@ import { EditCampaignModal } from "../monday/EditCampaignModal"
 import { CONTENT_METRICS, LEADGEN_METRICS, ALL_METRICS, Metric } from "@/data/metrics"
 import { orderMetricsByGroup } from "@/utils/metricOrder"
 import { MEETING_TRACKERS, COMPANY_TOTAL_SOURCE_IDS } from "@/data/meetingTrackers"
+import { useSalesSectionSettings } from "@/hooks/useSalesSectionSettings"
 import { customMetricToMetric } from "@/hooks/useEffectiveMetrics"
 import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
@@ -145,6 +146,7 @@ export function DashboardPage() {
   const [tjPrev, setTjPrev] = useState<TjWeeklyData | null>(null)
   const [tjLifetimeHighs, setTjLifetimeHighs] = useState<TJLifetimeHighs>({})
   const effectiveTjMetrics = useEffectiveTjMetrics()
+  const { isEnabled: isSalesSectionEnabled } = useSalesSectionSettings()
   const [mmLifetimeHighs, setMmLifetimeHighs] = useState<MMLifetimeHighs>({})
   // Individual sub-sections (a channel, Content Metrics, ...) the user has folded away
   const [collapsedBlocks, setCollapsedBlocks] = useState<Set<string>>(new Set())
@@ -2361,7 +2363,7 @@ export function DashboardPage() {
                 {!collapsedSections.has('sales') && (
                   (isMonthlyView ? monthSalesRows.length > 0 : !!salesData) ? (
                     <div className="grid grid-cols-1 gap-8">
-                      {SALES_SECTIONS.map(section => renderCompanyBlock({
+                      {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
                         key: section.title,
                         title: section.title,
                         icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,

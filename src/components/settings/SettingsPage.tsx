@@ -5,12 +5,13 @@ import { SettingsTargetsPage } from './SettingsTargetsPage'
 import { TJChannelAssignmentsTab } from './TJChannelAssignmentsTab'
 import { MetricFieldsTab } from './MetricFieldsTab'
 import { ClientSettingsPage } from './ClientSettingsPage'
+import { SalesSectionsTab } from './SalesSectionsTab'
 import { Button } from "@/components/ui/button"
 import { BackButton } from "@/components/ui/BackButton"
 
 
 export function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<'team' | 'clients' | 'metrics' | 'export' | 'targets' | 'tj_channels'>('team')
+  const [activeTab, setActiveTab] = useState<'team' | 'clients' | 'metrics' | 'export' | 'targets' | 'tj_channels' | 'sales_sections'>('team')
 
   const tabs = [
     { id: 'team', label: 'Team' },
@@ -18,6 +19,7 @@ export function SettingsPage() {
     { id: 'targets', label: 'Targets' },
     { id: 'metrics', label: 'Metric Fields' },
     { id: 'tj_channels', label: 'TJ Channels' },
+    { id: 'sales_sections', label: 'Sales Sections' },
     { id: 'export', label: 'Export' },
   ]
 
@@ -55,6 +57,7 @@ export function SettingsPage() {
                 {activeTab === 'export' && <ExportPage />}
                 {activeTab === 'targets' && <SettingsTargetsPage />}
                 {activeTab === 'tj_channels' && <TJChannelAssignmentsTab />}
+                {activeTab === 'sales_sections' && <SalesSectionsTab />}
                 {activeTab === 'clients' && (
                   <ClientSettingsPage />
                 )}

@@ -138,7 +138,7 @@ The reverse is also true: a week with **no** submitted mark reads as **blank** e
 | Open the main app | Yes | Yes | No (sent to the portal) |
 | Dashboard, Data Entry, Reports, Clients, Actionables, Monthly Targets, High Scores, Leaderboard | Yes | Yes | No |
 | Sales, TJ, MM, Processes | Yes | Yes | No |
-| **Settings** (team, portal access, targets, metric fields, TJ channels, export) | **Yes** | No | No |
+| **Settings** (team, portal access, targets, metric fields, TJ channels, sales sections, export) | **Yes** | No | No |
 | **Finance** | **Yes** | No | No |
 | Add, edit, archive clients | Yes | No (can view) | No |
 | Create or delete processes | Yes | No (can update) | No |
@@ -501,7 +501,7 @@ A read-only table of every client's records: Client, Metric, Best Week, Achieved
 
 ## 4.9 Settings — `/settings` (admins only)
 
-Six tabs, plus a Back to Dashboard link.
+Seven tabs, plus a Back to Dashboard link.
 
 **Team**
 - Table of team members: name, email, role, clients assigned, status. Client logins are hidden.
@@ -528,6 +528,12 @@ Six tabs, plus a Back to Dashboard link.
 **TJ Channels**
 - Assign an **owner** per channel: Instagram, YouTube, Email Newsletter, Video Pipeline (TJ) and LinkedIn, Instagram, Website, Other Channels, Ads, Video Pipeline (MM).
 - Add or archive **custom TJ metrics** per channel.
+
+**Sales Sections**
+- One on/off switch per Sales & Outreach section: TJ Outreach, Jahnvi (JJ) Outreach, Shirin Outreach, Cold Email — Waalaxy, Cold Emailing, Enwil Meetings, Tejas Meetings, Meeting Tracker (Company Total).
+- A switched-off section is **hidden** from the Sales entry page and from the Dashboard's Sales & Outreach block. **Nothing is deleted**: switch it back on and its numbers are still there. Every section is on by default.
+- It is saved in the `sales_section_settings` table (run `supabase/add_sales_section_settings.sql` once; until then the tab shows a notice and everything stays on). Only admins can change it; the whole team reads it.
+- Not affected by the switches: the Excel export (all saved data is still exported), the Sales page's read-only *Meeting Tracker* tab, the Targets screen, and the Company Total (it still refreshes from Enwil and Tejas even if their sections are hidden).
 
 **Export**
 - **Lifetime Export** (Excel) and **Weekly Summary** (plain text). See 4.11.
@@ -905,6 +911,7 @@ All weekly tables also hold `week_start` (Monday), `week_end`, `week_label`.
 | `targets` | `client_id` (empty = company), `metric_id`, `target_type` (weekly/monthly), `period`, `target_value`. Unique on those four. Company targets are saved by delete-then-insert because empty client IDs defeat the unique rule. |
 | `high_scores` | Per client + metric: best week, week achieved, best month, month achieved, previous best |
 | `hot_leads` | Sales pipeline entries |
+| `sales_section_settings` | Which Sales & Outreach sections an admin has switched off (`section_id`, `enabled`); no row = on |
 | `myntmore_processes`, `process_weekly_updates` | Processes and their weekly updates |
 | `tj_custom_metrics` | TJ custom metric definitions (`Y##`) |
 | `initiatives`, `growth_initiatives`, `growth_initiative_comments`, `finance_data`, `expenses` | Exist in the database but **nothing in the app reads or writes them** (Finance is a placeholder) |
@@ -941,6 +948,7 @@ Run SQL in the **Supabase SQL editor**. Almost all files are safe to re-run; the
 | `meeting_tracker_company_from_trackers.sql` | Fills the Company Total from Enwil + Tejas for weeks saved before it became automatic (backs up first; weeks with no Enwil/Tejas data are untouched) |
 | `add_mm_ads_column.sql` | Adds the MM Ads column |
 | `add_mm_video_pipeline.sql` | Adds the MM Video Pipeline column |
+| `add_sales_section_settings.sql` | Creates the table behind Settings → Sales Sections (everyone reads, only admins write) |
 | `add_monthly_high_scores.sql` | Adds best-month columns to high scores |
 | `aha_moments.sql` | Creates Aha Moments |
 | `client_portal_campaign_action_plan.sql` | Adds portal-visible actionables and the client update function |
@@ -1322,6 +1330,7 @@ A short history of notable changes (newest first), from the commit history.
 
 | Date | Change |
 |---|---|
+| 17 Nov 2026 | **Settings → Sales Sections:** admins can switch individual Sales & Outreach sections off (hidden from the Sales page and Dashboard; data kept) |
 | 16 Nov 2026 | **Meeting Tracker (Company Total) now fills itself** from the Enwil and Tejas trackers; it gains WA and TJ sources, and "Other" is retired |
 | 14 Nov 2026 | Enwil and Tejas meeting trackers now have the full Company-Total field set (completed, no-show, rates, proposals, conversions, deal size, revenue); "Other" retired; Enwil gains **WA**, Tejas gains **WA** and **TJ** |
 | 11 Nov 2026 | Fixed the client detail page not opening (`/clients/$id`), the Monthly Targets link into Settings → Targets, the Happiness Index being summed in Month Comparison, and `[object Object]` in the portal's This Week's Notes |

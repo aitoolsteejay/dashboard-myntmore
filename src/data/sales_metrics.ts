@@ -7,7 +7,15 @@ import { MEETING_TRACKERS, meetingTrackerFields } from './meetingTrackers'
 // week by SalesPage's DERIVED_FIELDS and recomputed from summed raw fields for
 // any multi-week view (see utils/salesRates.ts).
 
+// Each section can be switched off by an admin (Settings → Sales Sections). The id is what is stored
+// in `sales_section_settings`; `key` is the jsonb column the section's numbers live in (the two
+// cold-email sections share one column, so the key alone cannot identify a section).
+export type SalesSectionId =
+  | 'tj_outreach' | 'jahnvi_outreach' | 'shirin_outreach' | 'cold_email_waalaxy' | 'cold_emailing'
+  | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker'
+
 export interface SalesSection {
+  id: SalesSectionId
   key: 'tj_outreach' | 'jahnvi_outreach' | 'shirin_outreach' | 'cold_email' | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker'
   title: string
   metrics: CompanyMetric[]
@@ -20,7 +28,7 @@ const p = (id: string, name: string): CompanyMetric => ({ id, name, type: 'perce
 
 export const SALES_SECTIONS: SalesSection[] = [
   {
-    key: 'tj_outreach', title: 'TJ Outreach',
+    id: 'tj_outreach', key: 'tj_outreach', title: 'TJ Outreach',
     metrics: [
       t('SO01', 'ICP Targeted This Week'), n('SO02', 'Conn Requests Sent'), n('SO03', 'Accepted Invitations'),
       p('SO04', 'Acceptance Rate'), n('SO05', 'Answered Messages'), p('SO06', 'Response Rate'),
@@ -28,7 +36,7 @@ export const SALES_SECTIONS: SalesSection[] = [
     ],
   },
   {
-    key: 'jahnvi_outreach', title: 'Jahnvi Outreach',
+    id: 'jahnvi_outreach', key: 'jahnvi_outreach', title: 'Jahnvi Outreach',
     metrics: [
       t('SO10', 'ICP Targeted This Week'), n('SO11', 'Conn Requests Sent'), n('SO12', 'Accepted Invitations'),
       p('SO13', 'Acceptance Rate'), n('SO14', 'Answered Messages'), p('SO15', 'Response Rate'),
@@ -36,7 +44,7 @@ export const SALES_SECTIONS: SalesSection[] = [
     ],
   },
   {
-    key: 'shirin_outreach', title: 'Shirin Outreach',
+    id: 'shirin_outreach', key: 'shirin_outreach', title: 'Shirin Outreach',
     metrics: [
       t('SO18', 'InMail ICP Targeted'), n('SO19', 'InMails Sent'), n('SO20', 'InMails Accepted'),
       p('SO21', 'InMail Acceptance Rate'), n('SO22', 'LinkedIn Conn Requests Sent'), n('SO23', 'LinkedIn Accepted'),
@@ -45,7 +53,7 @@ export const SALES_SECTIONS: SalesSection[] = [
     ],
   },
   {
-    key: 'cold_email', title: 'Cold Email (Waalaxy)',
+    id: 'cold_email_waalaxy', key: 'cold_email', title: 'Cold Email (Waalaxy)',
     metrics: [
       n('SO29', 'Emails Sent'), n('SO30', 'Emails Opened'), p('SO31', 'Open Rate'),
       n('SO32', 'Replies Received'), n('SO33', 'Positive Replies (Hot Leads)'), n('SO34', 'Negative Replies'),
@@ -53,7 +61,7 @@ export const SALES_SECTIONS: SalesSection[] = [
     ],
   },
   {
-    key: 'cold_email', title: 'Cold Emailing',
+    id: 'cold_emailing', key: 'cold_email', title: 'Cold Emailing',
     metrics: [
       n('SO50', 'Emails Sent (Week)', { hasTarget: true }), n('SO51', 'Replies', { hasTarget: true }),
       p('SO52', 'Reply Rate'), n('SO53', 'Positive Replies', { hasTarget: true }),
@@ -61,6 +69,7 @@ export const SALES_SECTIONS: SalesSection[] = [
     ],
   },
   ...MEETING_TRACKERS.map(cfg => ({
+    id: cfg.key,
     key: cfg.key,
     title: cfg.title,
     metrics: meetingTrackerFields(cfg).map(f =>
@@ -68,7 +77,7 @@ export const SALES_SECTIONS: SalesSection[] = [
   })),
   {
     // Whole-company totals, filled automatically from the Enwil and Tejas trackers (see meetingTrackers.ts).
-    key: 'meeting_tracker', title: 'Meeting Tracker (Company Total)',
+    id: 'meeting_tracker', key: 'meeting_tracker', title: 'Meeting Tracker (Company Total)',
     metrics: [
       n('SO36', 'Booked via LinkedIn'), n('SO37', 'Booked via Cold Email'), n('SO38', 'Booked via Referral'),
       n('SO39', 'Booked via Other'), n('SO56', 'Booked via Website | AI'), n('SO57', 'Booked via WA'), n('SO58', 'Booked via TJ'),
@@ -78,4 +87,16 @@ export const SALES_SECTIONS: SalesSection[] = [
       p('SO47', 'Conversion Rate'), n('SO48', 'Average Deal Size', { unit: '₹' }), n('SO49', 'Total Revenue Closed', { unit: '₹' }),
     ],
   },
+]
+
+// What the admin switches list, in the order they appear on the Sales entry page.
+export const SALES_SECTION_TOGGLES: { id: SalesSectionId; label: string; note: string }[] = [
+  { id: 'tj_outreach', label: 'TJ Outreach', note: 'Tejas’s own LinkedIn outreach numbers' },
+  { id: 'jahnvi_outreach', label: 'Jahnvi (JJ) Outreach', note: 'Jahnvi’s connection-request outreach' },
+  { id: 'shirin_outreach', label: 'Shirin Outreach (InMail + LinkedIn)', note: 'Shirin’s InMail and connection-request outreach' },
+  { id: 'cold_email_waalaxy', label: 'Cold Email — Waalaxy (Myntmore Internal)', note: 'Emails sent, opened and replied via Waalaxy' },
+  { id: 'cold_emailing', label: 'Cold Emailing', note: 'Weekly cold-email counts (the only section with targets)' },
+  { id: 'enwil_meetings', label: 'Enwil Meetings', note: 'Enwil’s meetings by source; feeds the Company Total' },
+  { id: 'tejas_meetings', label: 'Tejas Meetings', note: 'Tejas’s meetings by source; feeds the Company Total' },
+  { id: 'meeting_tracker', label: 'Meeting Tracker (Company Total)', note: 'Filled automatically from Enwil + Tejas' },
 ]

@@ -1,4 +1,5 @@
 import { getTodayIST } from '@/utils/dateUtils'
+import { useSalesSectionSettings } from '@/hooks/useSalesSectionSettings'
 import { MEETING_TRACKERS, ENWIL_MEETINGS, TEJAS_MEETINGS, meetingTrackerFields, meetingTrackerStoredIds, deriveMeetingTracker, deriveCompanyTracker, COMPANY_TRACKER_FIELDS, COMPANY_SOURCES, COMPANY_RETIRED_SOURCE_ID, COMPANY_TOTAL_SOURCE_IDS } from '@/data/meetingTrackers'
 import React, { useState, useEffect, useMemo } from 'react'
 import { supabase } from "@/integrations/supabase/client"
@@ -54,6 +55,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
   const weekOptions = useMemo(() => getWeekOptions(12), [])
   const { selectedWeek, setSelectedWeek } = useWorkspace()
 
+  const { isEnabled } = useSalesSectionSettings()
   const { triggerSave, flushPendingSave, retrySave, saveStatus, lastSaved } = useAutoSave({
     table: 'sales_weekly_data',
     matchColumns: { week_start: selectedWeek },
@@ -447,6 +449,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
             <>
               <Accordion type="multiple" defaultValue={['tj', 'jj', 'shirin', 'email', 'cold_emailing', 'enwil_meetings', 'tejas_meetings', 'meetings']} className="space-y-4">
                 {/* TJ Section */}
+                {isEnabled('tj_outreach') && (
                 <AccordionItem value="tj" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">TJ Outreach</AccordionTrigger>
                   <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -488,8 +491,10 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
 
                 {/* JJ Section */}
+                {isEnabled('jahnvi_outreach') && (
                 <AccordionItem value="jj" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Jahnvi (JJ) Outreach</AccordionTrigger>
                   <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -527,8 +532,10 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
 
                 {/* Shirin Section */}
+                {isEnabled('shirin_outreach') && (
                 <AccordionItem value="shirin" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Shirin Outreach (InMail + LinkedIn)</AccordionTrigger>
                   <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -578,8 +585,10 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
 
                 {/* Cold Email Section */}
+                {isEnabled('cold_email_waalaxy') && (
                 <AccordionItem value="email" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Cold Email - Waalaxy (Myntmore Internal)</AccordionTrigger>
                   <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -613,8 +622,10 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
 
                 {/* Cold Emailing Section */}
+                {isEnabled('cold_emailing') && (
                 <AccordionItem value="cold_emailing" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Cold Emailing</AccordionTrigger>
                   <AccordionContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -644,9 +655,10 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
 
                 {/* Enwil and Tejas meeting trackers — same fields as the company total below */}
-                {MEETING_TRACKERS.map(cfg => {
+                {MEETING_TRACKERS.filter(cfg => isEnabled(cfg.key)).map(cfg => {
                   const section = formData[cfg.key] || {}
                   const derived = deriveMeetingTracker(cfg, section)
                   return (
@@ -676,6 +688,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                 })}
 
                 {/* Meeting Tracker (Company Total) — filled automatically from the Enwil and Tejas trackers */}
+                {isEnabled('meeting_tracker') && (
                 <AccordionItem value="meetings" className="border rounded-lg bg-card overflow-hidden">
                   <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Meeting Tracker (Company Total)</AccordionTrigger>
                   <AccordionContent className="p-4 space-y-4">
@@ -706,6 +719,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                )}
               </Accordion>
 
               <div className="flex justify-end pt-4 mb-10">
