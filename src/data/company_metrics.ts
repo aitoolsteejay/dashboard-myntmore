@@ -100,6 +100,7 @@ export const MM_LINKEDIN_METRICS: CompanyMetric[] = [
 ]
 
 export const MM_INSTAGRAM_METRICS: CompanyMetric[] = [
+  { id: 'MMI01', name: 'Posts', type: 'number', hasTarget: true },
   { id: 'MMI02', name: 'Stories', type: 'number' },
   { id: 'MMI03', name: 'Reels', type: 'number' },
   { id: 'MMI04', name: 'Impressions', type: 'number' },
@@ -107,7 +108,7 @@ export const MM_INSTAGRAM_METRICS: CompanyMetric[] = [
   { id: 'MMI06', name: 'Engagement', type: 'number' },
   { id: 'MMI07', name: 'New Followers', type: 'number', hasTarget: true },
   { id: 'MMI08', name: 'Total Followers', type: 'number' },
-  { id: 'MMI09', name: 'ORM Replies', type: 'number' },
+  { id: 'MMI09', name: 'Comments', type: 'number' },
 ]
 
 export const MM_WEBSITE_METRICS: CompanyMetric[] = [

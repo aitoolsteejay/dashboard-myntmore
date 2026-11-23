@@ -719,7 +719,7 @@ Stored once per week in `mm_weekly_data`, one column per channel. MM weekly targ
 **LinkedIn (11)** — `linkedin`: MML01 Posts Published · MML02 Total Impressions · MML12 Avg Impressions Per Post (auto) · MML03 Reactions · MML04 Comments · MML05 New Followers · MML06 Total Followers (running total) · MML07 Page Views · MML08 LinkedIn Articles Published · MML09 LinkedIn Article Impressions · MML13 Invite to Follow.
 (MML10 and MML11, the old in-network and out-of-network impression counts, are retired but kept for old data. If a week has either, its total impressions is their sum; otherwise MML02 is used.)
 
-**Instagram (8)** — `instagram`: MMI02 Stories · MMI03 Reels · MMI04 Impressions · MMI05 Reach · MMI06 Engagement · MMI07 New Followers · MMI08 Total Followers (running total) · MMI09 ORM Replies.
+**Instagram (9)** — `instagram`: MMI01 Posts · MMI02 Stories · MMI03 Reels · MMI04 Impressions · MMI05 Reach · MMI06 Engagement · MMI07 New Followers · MMI08 Total Followers (running total) · MMI09 Comments.
 
 **Website (6)** — `website`: MMW01 Active Users · MMW02 New Users · MMW03 Avg Session Duration (seconds, averaged) · MMW04 Bounce Rate % (lower is better) · MMW05 Blogs Published · MMW06 Blog Traffic.
 
@@ -1310,7 +1310,6 @@ This is an honest list, built from reading the code. The live app could not be s
 | **Lower is better** | Metrics where a smaller number is good (negative replies, cost, bounce rate, unsubscribed…) |
 | **MM** | Myntmore's own company content |
 | **MTD** | Month to date: the submitted weeks of the month up to the selected week |
-| **ORM** | Online reputation management (replies on Instagram, MMI09) |
 | **Portal user** | A client login |
 | **RLS** | Row-Level Security: database rules about who can see or change which rows |
 | **Service flags** | Per-client on/off for Content and for Lead Gen |
@@ -1330,6 +1329,7 @@ A short history of notable changes (newest first), from the commit history.
 
 | Date | Change |
 |---|---|
+| 23 Nov 2026 | MM Instagram: **Posts** (MMI01) added back as the first card (older weeks' stored values reappear); **ORM Replies** renamed **Comments** (same MMI09 data) |
 | 17 Nov 2026 | **Settings → Sales Sections:** admins can switch individual Sales & Outreach sections off (hidden from the Sales page and Dashboard; data kept) |
 | 16 Nov 2026 | **Meeting Tracker (Company Total) now fills itself** from the Enwil and Tejas trackers; it gains WA and TJ sources, and "Other" is retired |
 | 14 Nov 2026 | Enwil and Tejas meeting trackers now have the full Company-Total field set (completed, no-show, rates, proposals, conversions, deal size, revenue); "Other" retired; Enwil gains **WA**, Tejas gains **WA** and **TJ** |
