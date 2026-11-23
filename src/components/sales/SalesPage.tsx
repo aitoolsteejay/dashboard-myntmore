@@ -274,7 +274,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
       // refreshes it, in the form and in the same save.
       const feedsCompany = section === 'enwil_meetings' || section === 'tejas_meetings'
       const companySection = feedsCompany
-        ? { ...(prev.meeting_tracker || {}), ...deriveCompanyTracker(updated.enwil_meetings || {}, updated.tejas_meetings || {}, prev.meeting_tracker || {}) }
+        ? { ...(prev.meeting_tracker || {}), ...deriveCompanyTracker(updated.enwil_meetings || {}, updated.tejas_meetings || {}) }
         : null
       if (companySection) updated.meeting_tracker = companySection
 

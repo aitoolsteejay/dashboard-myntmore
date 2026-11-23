@@ -145,8 +145,8 @@ export const MEETING_TRACKER_NO_SHOW_IDS: string[] = MEETING_TRACKERS.map(cfg =>
 // Company total. "Meeting Tracker (Company Total)" is no longer typed in: it is filled from the
 // Enwil and Tejas trackers whenever either is saved. Each company source adds the matching source
 // of both trackers (WA from both, TJ from Tejas only). SO39 "Booked via Other" is the retired
-// source: it stays in old weeks (and on the dashboard) so history still adds up, but it is not
-// part of the new maths and is never overwritten.
+// source: it stays in old weeks (and on the dashboard) so history still adds up, but a week built
+// from the trackers has SO39 = 0.
 // ---------------------------------------------------------------------------------------------
 
 // Company source id -> [Enwil source id, Tejas source id] (undefined = that tracker has no such source).
@@ -181,18 +181,19 @@ export const COMPANY_TRACKER_FIELDS: CompanyTrackerField[] = [
   { id: 'SO49', label: 'Total Revenue Closed', kind: 'revenue', unit: '₹' },
 ]
 
-// Company values from the two trackers' saved sections. `existing` is the week's current company
-// section: its retired "Other" number is counted in the total but left untouched.
+// Company values from the two trackers' saved sections. For a week built this way the company
+// total is EXACTLY Enwil + Tejas: the old hand-typed "Booked via Other" (SO39) is set to 0, because
+// those meetings are already inside the two trackers' numbers (counting it again would double count).
+// Weeks never built this way keep their old SO39 untouched.
 export function deriveCompanyTracker(
   enwil: Record<string, unknown>,
   tejas: Record<string, unknown>,
-  existing: Record<string, unknown> = {},
 ): Record<string, number> {
-  const out: Record<string, number> = {}
+  const out: Record<string, number> = { [COMPANY_RETIRED_SOURCE_ID]: 0 }
   for (const s of COMPANY_SOURCES) {
     out[s.id] = (s.enwil ? num(enwil[s.enwil]) : 0) + (s.tejas ? num(tejas[s.tejas]) : 0)
   }
-  const total = COMPANY_SOURCES.reduce((sum, s) => sum + out[s.id], 0) + num(existing[COMPANY_RETIRED_SOURCE_ID])
+  const total = COMPANY_SOURCES.reduce((sum, s) => sum + out[s.id], 0)
   const both = (e: string, t: string) => num(enwil[e]) + num(tejas[t])
   out.SO40 = total
   out.SO41 = both(ENWIL_MEETINGS.completedId, TEJAS_MEETINGS.completedId)
