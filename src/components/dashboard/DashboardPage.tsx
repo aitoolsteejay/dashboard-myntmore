@@ -1945,6 +1945,34 @@ export function DashboardPage() {
                 </Card>
               )}
 
+              {/* SECTION: SALES & OUTREACH */}
+              <div className="space-y-4">
+                <SectionHeader title={`Sales & Outreach${isMonthlyView ? ' (Month to Date)' : ''}`} id="sales" icon={TrendingUp} />
+                {!collapsedSections.has('sales') && (
+                  (isMonthlyView ? monthSalesRows.length > 0 : !!salesData) ? (
+                    <div className="grid grid-cols-1 gap-8">
+                      {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
+                        key: section.title,
+                        title: section.title,
+                        icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,
+                        metrics: section.metrics,
+                        current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
+                        prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
+                        mtd: monthSalesAgg[section.key],
+                        highs: salesLifetimeHighs,
+                      }))}
+                    </div>
+                  ) : (
+                    <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
+                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No sales data submitted for this week</p>
+                      <Button asChild variant="link" className="text-gold font-bold mt-2">
+                        <Link to="/sales">Go to Sales Entry →</Link>
+                      </Button>
+                    </Card>
+                  )
+                )}
+              </div>
+
               {/* SECTION: CLIENT PERFORMANCE */}
               <div className="space-y-4">
                 <SectionHeader title="Client Performance" id="clients" icon={Activity} />
@@ -2351,34 +2379,6 @@ export function DashboardPage() {
                       <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No data submitted for this week</p>
                       <Button asChild variant="link" className="text-gold font-bold mt-2">
                         <Link to="/tj-personal-brand">Go to TJ Brand Entry →</Link>
-                      </Button>
-                    </Card>
-                  )
-                )}
-              </div>
-
-              {/* SECTION: SALES & OUTREACH */}
-              <div className="space-y-4">
-                <SectionHeader title={`Sales & Outreach${isMonthlyView ? ' (Month to Date)' : ''}`} id="sales" icon={TrendingUp} />
-                {!collapsedSections.has('sales') && (
-                  (isMonthlyView ? monthSalesRows.length > 0 : !!salesData) ? (
-                    <div className="grid grid-cols-1 gap-8">
-                      {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
-                        key: section.title,
-                        title: section.title,
-                        icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,
-                        metrics: section.metrics,
-                        current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
-                        prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
-                        mtd: monthSalesAgg[section.key],
-                        highs: salesLifetimeHighs,
-                      }))}
-                    </div>
-                  ) : (
-                    <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
-                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No sales data submitted for this week</p>
-                      <Button asChild variant="link" className="text-gold font-bold mt-2">
-                        <Link to="/sales">Go to Sales Entry →</Link>
                       </Button>
                     </Card>
                   )
