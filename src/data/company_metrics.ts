@@ -13,6 +13,10 @@ export interface CompanyMetric {
   unit?: string
   hasTarget?: boolean
   hasNote?: boolean
+  // Optional overrides for the note field's label/placeholder (defaults:
+  // "Note (optional)" / "Add context...").
+  noteLabel?: string
+  notePlaceholder?: string
 }
 
 // --- TJ PERSONAL BRAND ---
@@ -146,7 +150,7 @@ export const MM_SEO_METRICS: CompanyMetric[] = [
   // "actual / target" everywhere, so the admin just sets the target to 8
   // (or 5) in Settings > Targets rather than this needing a hardcoded
   // denominator field of its own.
-  { id: 'MMS05', name: 'City Pages on Page 1', type: 'number', hasTarget: true },
+  { id: 'MMS05', name: 'City Pages on Page 1', type: 'number', hasTarget: true, hasNote: true, noteLabel: 'Cities', notePlaceholder: 'e.g. Mumbai, Delhi, Bangalore' },
   { id: 'MMS06', name: 'Indexed Pages', type: 'number' },
   { id: 'MMS07', name: 'Submitted Pages', type: 'number' },
   { id: 'MMS08', name: 'Site Health Check', type: 'boolean', hasNote: true },

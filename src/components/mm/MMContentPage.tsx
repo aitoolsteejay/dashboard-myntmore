@@ -233,7 +233,7 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
           )}
           {metric.hasNote && (
             <div className="space-y-1 pt-2 border-t border-border/30">
-              <Label className="text-[9px] uppercase font-bold opacity-50">Note (optional)</Label>
+              <Label className="text-[9px] uppercase font-bold opacity-50">{metric.noteLabel ?? 'Note (optional)'}</Label>
               <Textarea
                 value={data.note || ''}
                 onChange={e => updateMetric(section, metric.id, 'note', e.target.value)}
