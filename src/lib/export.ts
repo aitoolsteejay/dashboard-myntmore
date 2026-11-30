@@ -210,7 +210,17 @@ function buildMmSheet(rows: any[]) {
       base['[LI] Avg Impressions Per Post'] = mmPosts > 0 ? Math.round((mmTotal / mmPosts) * 100) / 100 : ''
       for (const m of MM_INSTAGRAM_METRICS)  base[`[IG] ${m.name}`]  = readField(ig, m.id)
       for (const m of MM_WEBSITE_METRICS)    base[`[Web] ${m.name}`] = readField(web, m.id)
-      for (const m of MM_SEO_METRICS)        base[`[SEO] ${m.name}`] = readField(web, m.id)
+      for (const m of MM_SEO_METRICS) {
+        base[`[SEO] ${m.name}`] = readField(web, m.id)
+        // Metrics with a labeled note (e.g. the city names behind "City
+        // Pages on Page 1") get their own column right after the value.
+        if (m.noteLabel) {
+          const f = web[m.id]
+          const note = f && typeof f === 'object' && typeof (f as { note?: unknown }).note === 'string'
+            ? ((f as { note: string }).note).trim() : ''
+          base[`[SEO] ${m.name} - ${m.noteLabel}`] = note
+        }
+      }
       for (const m of MM_OTHER_METRICS) {
         const isMedium = m.id === 'MMO06'
         const isQuora = m.id === 'MMO01'
