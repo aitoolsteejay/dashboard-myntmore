@@ -46,6 +46,10 @@ const CHANNELS = [
   { key: 'video_pipeline',      label: 'Video Pipeline',       icon: '🎬' },
 ]
 
+// TikTok is ownership-only (no custom metrics), so it is kept out of CHANNELS,
+// which also drives the custom-metric UI.
+const TIKTOK_CHANNEL = { key: 'tiktok', label: 'TikTok', icon: '🎵' }
+
 // MM Company Content channels — stored in the same assignments table under 'mm_<tab>'
 // keys (no custom metrics for these; ownership only).
 const MM_CHANNELS = [
@@ -291,7 +295,7 @@ export function TJChannelAssignmentsTab() {
         </p>
       </div>
 
-      {renderAssignmentTable(CHANNELS)}
+      {renderAssignmentTable([...CHANNELS, TIKTOK_CHANNEL])}
 
       <div className="space-y-1">
         <h3 className="text-sm font-black tracking-widest uppercase">MM Company Content - Channel Assignments</h3>
