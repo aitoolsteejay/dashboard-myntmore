@@ -18,9 +18,10 @@ import {
   Youtube,
   Mic,
   Video,
+  Music2,
   Trophy
 } from "lucide-react"
-import { CompanyMetric } from "@/data/company_metrics"
+import { CompanyMetric, TJ_TIKTOK_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { BackButton } from "@/components/ui/BackButton"
 import { getWeekOptions, getWeekEnd, getWeekLabel } from "@/utils/weekUtils"
@@ -64,6 +65,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
   const [formData, setFormData] = useState<any>({
     instagram: {},
     youtube: {},
+    tiktok: {},
     newsletter_podcast: {},
     video_pipeline: {}
   })
@@ -130,6 +132,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
         setFormData({
           instagram: row.instagram || {},
           youtube: row.youtube || {},
+          tiktok: row.tiktok || {},
           newsletter_podcast: row.email_newsletter || {},
           video_pipeline: row.video_pipeline || {}
         })
@@ -137,6 +140,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
         setFormData({
           instagram: {},
           youtube: {},
+          tiktok: {},
           newsletter_podcast: {},
           video_pipeline: {}
         })
@@ -182,6 +186,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
         ? { instagram: updated.instagram }
         : section === 'youtube'
           ? { youtube: updated.youtube }
+        : section === 'tiktok'
+          ? { tiktok: updated.tiktok }
           : section === 'newsletter_podcast'
             // Spread whatever keys are actually in formData instead of hand-listing
             // each TJP## id — the previous hardcoded list silently dropped any
@@ -292,12 +298,15 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
       </header>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-4 max-w-2xl">
+        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-5 max-w-3xl">
           <TabsTrigger value="instagram" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Instagram className="w-4 h-4" /> Instagram
           </TabsTrigger>
           <TabsTrigger value="youtube" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Youtube className="w-4 h-4" /> YouTube
+          </TabsTrigger>
+          <TabsTrigger value="tiktok" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
+            <Music2 className="w-4 h-4" /> TikTok
           </TabsTrigger>
           <TabsTrigger value="podcast" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Mic className="w-4 h-4" /> Newsletter
@@ -353,6 +362,11 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
             <TabsContent value="youtube" className="mt-0">
                 <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
                     {youtubeMetrics.map(m => renderMetricCard('youtube', m))}
+                </div>
+            </TabsContent>
+            <TabsContent value="tiktok" className="mt-0">
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {TJ_TIKTOK_METRICS.map(m => renderMetricCard('tiktok', m))}
                 </div>
             </TabsContent>
             <TabsContent value="podcast" className="mt-0 space-y-6">

@@ -1378,6 +1378,7 @@ export type Database = {
           linkedin_newsletter: Json | null
           podcast: Json | null
           submitted_by: string | null
+          tiktok: Json | null
           video_pipeline: Json | null
           week_end: string
           week_label: string | null
@@ -1392,6 +1393,7 @@ export type Database = {
           linkedin_newsletter?: Json | null
           podcast?: Json | null
           submitted_by?: string | null
+          tiktok?: Json | null
           video_pipeline?: Json | null
           week_end: string
           week_label?: string | null
@@ -1406,6 +1408,7 @@ export type Database = {
           linkedin_newsletter?: Json | null
           podcast?: Json | null
           submitted_by?: string | null
+          tiktok?: Json | null
           video_pipeline?: Json | null
           week_end?: string
           week_label?: string | null

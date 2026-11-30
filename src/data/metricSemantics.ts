@@ -10,7 +10,7 @@ export const CUMULATIVE_METRIC_IDS: ReadonlySet<string> = new Set([
   // per client
   'C16', 'C32', 'C41',
   // TJ Personal Brand: Total Follower Count, Total Subscribers
-  'TJI11', 'TJY07',
+  'TJI11', 'TJY07', 'TJT06',
   // MM Company Content: Total Followers (LinkedIn / Instagram)
   'MML06', 'MMI08',
   // MM SEO weekly snapshots (queries in top 10, city pages on page 1,
