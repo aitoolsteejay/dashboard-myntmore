@@ -38,6 +38,7 @@ export const TJ_INSTAGRAM_METRICS: CompanyMetric[] = [
 
 export const TJ_TIKTOK_METRICS: CompanyMetric[] = [
   { id: 'TJT01', name: 'TikToks Posted', type: 'number' },
+  { id: 'TJT07', name: 'Views', type: 'number' },
   { id: 'TJT03', name: 'Likes', type: 'number' },
   { id: 'TJT04', name: 'Comments', type: 'number' },
   { id: 'TJT05', name: 'New Followers', type: 'number' },
