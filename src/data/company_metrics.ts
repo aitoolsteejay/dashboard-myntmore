@@ -23,6 +23,9 @@ export const TJ_INSTAGRAM_METRICS: CompanyMetric[] = [
   { id: 'TJI03', name: 'Reels Posted', type: 'number', hasTarget: true },
   { id: 'TJI04', name: 'Total Posts', type: 'auto', unit: '', hasTarget: true },
   { id: 'TJI05', name: 'Impressions', type: 'number', hasTarget: true },
+  { id: 'TJI14', name: 'Viewers', type: 'number' },
+  { id: 'TJI15', name: 'Views by Followers', type: 'number' },
+  { id: 'TJI16', name: 'Views by Non-Followers', type: 'number' },
   { id: 'TJI06', name: 'Likes', type: 'number' },
   { id: 'TJI07', name: 'Comments', type: 'number' },
   { id: 'TJI08', name: 'Shares', type: 'number' },
@@ -31,17 +34,14 @@ export const TJ_INSTAGRAM_METRICS: CompanyMetric[] = [
   { id: 'TJI11', name: 'Total Follower Count', type: 'number' },
   { id: 'TJI12', name: 'Trial Reel Count', type: 'number', hasTarget: true },
   { id: 'TJI13', name: 'Trial Reel Views', type: 'number', hasTarget: true },
-  { id: 'TJI14', name: 'Viewers', type: 'number' },
-  { id: 'TJI15', name: 'Views by Followers', type: 'number' },
-  { id: 'TJI16', name: 'Views by Non-Followers', type: 'number' },
 ]
 
 export const TJ_TIKTOK_METRICS: CompanyMetric[] = [
   { id: 'TJT01', name: 'TikToks Posted', type: 'number' },
-  { id: 'TJT02', name: 'Target', type: 'number' },
   { id: 'TJT03', name: 'Likes', type: 'number' },
   { id: 'TJT04', name: 'Comments', type: 'number' },
   { id: 'TJT05', name: 'New Followers', type: 'number' },
+  { id: 'TJT02', name: 'Target', type: 'number' },
   { id: 'TJT06', name: 'Total Followers', type: 'number' },
 ]
 
