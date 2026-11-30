@@ -1206,6 +1206,30 @@ export function DashboardPage() {
     video_pipeline: aggregateChannelRows(mtdMmRows, 'video_pipeline', MM_VIDEO_METRICS),
   }
 
+  // Free-text notes shown under a metric's name (e.g. the city names for
+  // "City Pages on Page 1"). Only metrics with a noteLabel are surfaced.
+  // Weekly view: that week's note. Monthly view: the latest non-empty note
+  // among the month-to-date weeks.
+  const mmMetricNotes = (channel: string, metrics: any[]): Record<string, string> => {
+    const out: Record<string, string> = {}
+    const ids = metrics.filter(m => m.noteLabel).map(m => m.id)
+    if (ids.length === 0) return out
+    const noteOf = (rec: any, id: string) => {
+      const v = rec?.[id]
+      return v && typeof v === 'object' && typeof v.note === 'string' ? v.note.trim() : ''
+    }
+    const rows = isMonthlyView
+      ? [...mtdMmRows].sort((a, b) => String(b.week_start).localeCompare(String(a.week_start)))
+      : (mmData ? [mmData] : [])
+    for (const id of ids) {
+      for (const row of rows) {
+        const n = noteOf((row as any)?.[channel], id)
+        if (n) { out[id] = n; break }
+      }
+    }
+    return out
+  }
+
   const withLinkedInImpressionTotals = (data: any) => {
     if (!data) return data
     const inNetwork = tjVal(data, 'MML10')
@@ -1289,8 +1313,10 @@ export function DashboardPage() {
     highs,
     targetSource,
     tableId,
+    notes,
   }: {
     tableId: string
+    notes?: Record<string, string>
     metrics: any[]
     currentData: any
     prevData: any
@@ -1394,7 +1420,14 @@ export function DashboardPage() {
               }
               return (
                 <TableRow key={m.id} className="h-8">
-                  <TableCell className="py-1 text-xs font-medium">{m.name}</TableCell>
+                  <TableCell className="py-1 text-xs font-medium">
+                    {m.name}
+                    {m.noteLabel && notes?.[m.id] && (
+                      <div className="mt-0.5 text-[10px] font-normal text-muted-foreground whitespace-pre-wrap">
+                        <span className="font-semibold">{m.noteLabel}:</span> {notes[m.id]}
+                      </div>
+                    )}
+                  </TableCell>
                   {m.type === 'textarea' ? (
                     <TableCell colSpan={6} className="py-1 text-left">
                       <span className="text-xs text-muted-foreground">{current ? String(current) : '-'}</span>
@@ -1744,9 +1777,10 @@ export function DashboardPage() {
   // One title bar + monthly goal cards + the standard 7-column table — the
   // shared layout every company-wide (non-client) section now uses, matching
   // the per-client Content/Lead Gen metric tables.
-  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource }: {
+  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource, notes }: {
     key: string; title: string; icon: any; metrics: any[]; current: any; prev: any
     mtd: Record<string, number>; highs: Record<string, any>; targetSource?: any
+    notes?: Record<string, string>
   }) => (
     <div key={key} className="space-y-4">
       <BlockHeader id={key} title={title} icon={Icon} />
@@ -1767,6 +1801,7 @@ export function DashboardPage() {
             highs={highs}
             targetSource={targetSource}
             tableId={key}
+            notes={notes}
           />
         </>
       )}
@@ -2414,6 +2449,7 @@ export function DashboardPage() {
                         // just like TJ and Sales. Keep legacy inline values as a fallback
                         // only when no configured target exists.
                         targetSource: undefined,
+                        notes: ch.title === 'SEO' ? mmMetricNotes('website', ch.metrics) : undefined,
                       }))}
                     </div>
                   ) : (
