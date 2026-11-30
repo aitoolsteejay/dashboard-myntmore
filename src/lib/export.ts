@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client"
 import writeExcelFile from 'write-excel-file/browser'
 import { CONTENT_METRICS, LEADGEN_METRICS } from "@/data/metrics"
 import {
-  TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS,
+  TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_TIKTOK_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS,
   MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_VIDEO_METRICS,
 } from "@/data/company_metrics"
 import { readNum, readText, readBool, readTotalPosts } from "@/utils/readMetric"
@@ -166,6 +166,7 @@ function buildTjSheet(rows: any[], customMetrics: any[] = []) {
     .map((row: any) => {
       const ig = asRecord(row.instagram)
       const yt = asRecord(row.youtube)
+      const tt = asRecord(row.tiktok)
       const em = asRecord(row.email_newsletter)
       const vid = asRecord(row.video_pipeline)
 
@@ -177,6 +178,7 @@ function buildTjSheet(rows: any[], customMetrics: any[] = []) {
       for (const m of customByChannel('instagram'))       base[`[IG] ${m.name}`]         = readField(ig, m.metric_key)
       for (const m of TJ_YOUTUBE_METRICS)    base[`[YT] ${m.name}`]      = readField(yt, m.id)
       for (const m of customByChannel('youtube'))         base[`[YT] ${m.name}`]         = readField(yt, m.metric_key)
+      for (const m of TJ_TIKTOK_METRICS)     base[`[TikTok] ${m.name}`]  = readField(tt, m.id)
       for (const m of TJ_PODCAST_METRICS)    base[`[Newsletter] ${m.name}`] = readField(em, m.id)
       for (const m of customByChannel('email_newsletter')) base[`[Newsletter] ${m.name}`] = readField(em, m.metric_key)
       for (const m of TJ_VIDEO_METRICS)      base[`[Video] ${m.name}`]   = readField(vid, m.id)

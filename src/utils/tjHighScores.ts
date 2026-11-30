@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client'
-import { TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS } from '@/data/company_metrics'
+import { TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_TIKTOK_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS } from '@/data/company_metrics'
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS } from '@/data/metricSemantics'
 import { computeLifetimeHighs, type HighEntry, type LifetimeHighs } from './lifetimeHighs'
 
@@ -7,7 +7,7 @@ import { computeLifetimeHighs, type HighEntry, type LifetimeHighs } from './life
 // scanned across every week's history for each metric's all-time highs. There's no
 // separate highscores table for TJ's own metrics (unlike per-client metrics, which
 // use `high_scores`), so this is computed on the fly instead of stored.
-const TJ_METRIC_COLUMNS = ['instagram', 'youtube', 'linkedin_newsletter', 'email_newsletter', 'podcast', 'video_pipeline'] as const
+const TJ_METRIC_COLUMNS = ['instagram', 'youtube', 'tiktok', 'linkedin_newsletter', 'email_newsletter', 'podcast', 'video_pipeline'] as const
 
 export type TJHighScoreEntry = HighEntry
 export type TJLifetimeHighs = LifetimeHighs
@@ -27,7 +27,7 @@ export async function fetchTJLifetimeHighs(): Promise<TJLifetimeHighs> {
   // A percentage-type metric (standard or custom) is a per-week rate — a
   // month's value is the average across its weeks, never the sum.
   const percentageIds = new Set([
-    ...[...TJ_INSTAGRAM_METRICS, ...TJ_YOUTUBE_METRICS, ...TJ_PODCAST_METRICS, ...TJ_VIDEO_METRICS]
+    ...[...TJ_INSTAGRAM_METRICS, ...TJ_YOUTUBE_METRICS, ...TJ_TIKTOK_METRICS, ...TJ_PODCAST_METRICS, ...TJ_VIDEO_METRICS]
       .filter(m => m.type === 'percentage').map(m => m.id),
     ...(customMetrics ?? []).filter(m => m.type === 'percentage').map(m => m.metric_key),
   ])

@@ -152,7 +152,9 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
     }
   }
 
-  const updateMetric = (section: string, id: string, value: any) => {
+  const updateMetric = (section: string, id: string, fieldOrValue: any, possibleValue?: any) => {
+    const field = possibleValue !== undefined ? fieldOrValue : 'value'
+    const val = possibleValue !== undefined ? possibleValue : fieldOrValue
     if (!selectedWeek) {
       toast.error('Please select a week first.')
       return
@@ -160,7 +162,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
     setFormData((prev: any) => {
       let updatedSection = {
         ...prev[section],
-        [id]: { ...(prev[section][id] || {}), value }
+        [id]: { ...(prev[section][id] || {}), [field]: val }
       }
 
       // TJI04 ("Total Posts") is rendered as a read-only sum of the carousels (TJI02) and reels
@@ -234,7 +236,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
             <Label className="text-[10px] font-black uppercase text-muted-foreground">{metric.name}</Label>
             <Textarea
               value={data.value ?? ''}
-              onChange={e => updateMetric(section, metric.id, e.target.value)}
+              onChange={e => updateMetric(section, metric.id, 'value', e.target.value)}
               placeholder="Enter details..."
               className="min-h-[100px] resize-y"
             />
@@ -243,6 +245,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
       )
     }
 
+    const targetVal = data.target ?? (metric.id === 'TJT01' ? formData.tiktok?.TJT02?.value : undefined) ?? ''
+
     return (
       <Card key={metric.id} className="border-2 border-border/50">
         <CardContent className="p-4 space-y-3">
@@ -250,12 +254,25 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
           <div className="relative">
             <Input
               type="number"
-              value={data.value}
-              onChange={e => updateMetric(section, metric.id, e.target.value)}
+              value={data.value ?? ''}
+              onChange={e => updateMetric(section, metric.id, 'value', e.target.value)}
               className="h-12 text-2xl font-black pr-8"
             />
             {(metric.unit || metric.type === 'percentage') && <span className="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-muted-foreground">{metric.unit || '%'}</span>}
           </div>
+          {metric.hasTarget && (
+            <div className="flex gap-2 pt-2 border-t border-border/30">
+              <div className="flex-1 space-y-1">
+                <Label className="text-[9px] uppercase font-bold opacity-50">Target</Label>
+                <Input
+                  type="number"
+                  value={targetVal}
+                  onChange={e => updateMetric(section, metric.id, 'target', e.target.value)}
+                  className="h-8 text-xs font-bold"
+                />
+              </div>
+            </div>
+          )}
           {lifetimeHigh && (
             <div className="flex items-center gap-1 text-[11px] text-gold font-bold pt-1 border-t border-border/30">
               <Trophy className="w-3 h-3" />

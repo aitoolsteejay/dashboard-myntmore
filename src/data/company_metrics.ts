@@ -36,17 +36,17 @@ export const TJ_INSTAGRAM_METRICS: CompanyMetric[] = [
   { id: 'TJI09', name: 'Saves', type: 'number' },
   { id: 'TJI10', name: 'Followers Gained', type: 'number', hasTarget: true },
   { id: 'TJI11', name: 'Total Follower Count', type: 'number' },
+  { id: 'TJI17', name: 'Profile Visits', type: 'number' },
   { id: 'TJI12', name: 'Trial Reel Count', type: 'number', hasTarget: true },
   { id: 'TJI13', name: 'Trial Reel Views', type: 'number', hasTarget: true },
 ]
 
 export const TJ_TIKTOK_METRICS: CompanyMetric[] = [
-  { id: 'TJT01', name: 'TikToks Posted', type: 'number' },
+  { id: 'TJT01', name: 'TikToks Posted', type: 'number', hasTarget: true },
   { id: 'TJT07', name: 'Views', type: 'number' },
   { id: 'TJT03', name: 'Likes', type: 'number' },
   { id: 'TJT04', name: 'Comments', type: 'number' },
   { id: 'TJT05', name: 'New Followers', type: 'number' },
-  { id: 'TJT02', name: 'Target', type: 'number' },
   { id: 'TJT06', name: 'Total Followers', type: 'number' },
 ]
 
