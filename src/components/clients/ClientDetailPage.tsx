@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { BackButton } from "@/components/ui/BackButton"
 import { formatWeekDate } from '@/utils/dateUtils'
+import { getStartingFollowers } from '@/utils/clientFollowers'
 
 
 export function ClientDetailPage() {
@@ -169,6 +170,14 @@ export function ClientDetailPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{client.name}</h1>
           <p className="text-muted-foreground">{client.company}</p>
+          {(() => {
+            const followers = getStartingFollowers(client)
+            return followers !== null ? (
+              <p className="text-xs text-muted-foreground mt-1">
+                Starting Followers: <span className="font-semibold text-foreground">{followers.toLocaleString('en-IN')}</span>
+              </p>
+            ) : null
+          })()}
         </div>
         <Badge variant={client.status === 'active' ? 'default' : 'secondary'}>{client.status}</Badge>
       </div>

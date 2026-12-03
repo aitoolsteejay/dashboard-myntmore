@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { sortAlphabetically } from "@/utils/sort"
-import { CompanyMetric } from "@/data/company_metrics"
+import { CompanyMetric, TJ_TIKTOK_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS } from "@/data/metricSemantics"
 import { nowAsIST } from "@/utils/dateUtils"
@@ -146,6 +146,7 @@ export function SettingsTargetsPage() {
   const TJ_TARGET_GROUPS = useMemo(() => [
     { title: 'Instagram', metrics: effectiveTjMetrics.instagram.filter(metric => metric.hasTarget) },
     { title: 'YouTube', metrics: effectiveTjMetrics.youtube.filter(metric => metric.hasTarget) },
+    { title: 'TikTok', metrics: TJ_TIKTOK_METRICS.filter(metric => metric.hasTarget) },
     { title: 'Newsletter', metrics: effectiveTjMetrics.newsletter.filter(metric => metric.hasTarget) },
     { title: 'Video Pipeline', metrics: effectiveTjMetrics.video.filter(metric => metric.hasTarget) },
   ], [effectiveTjMetrics])
@@ -465,7 +466,7 @@ export function SettingsTargetsPage() {
     const weekStarts = type === 'monthly' ? weeksInMonth(p) : [p]
     const { data } = await supabase
       .from('tj_weekly_data')
-      .select('week_start, instagram, youtube, email_newsletter, video_pipeline')
+      .select('week_start, instagram, youtube, tiktok, email_newsletter, video_pipeline')
       .in('week_start', weekStarts)
       .order('week_start', { ascending: true })
 
@@ -475,6 +476,7 @@ export function SettingsTargetsPage() {
       const sources = [
         row.instagram,
         row.youtube,
+        row.tiktok,
         row.email_newsletter,
         row.video_pipeline,
       ] as Array<Record<string, any> | null>

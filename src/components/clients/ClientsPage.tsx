@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getClientType, CLIENT_TYPE_LABELS, type ClientType } from "@/utils/clientType"
+import { getStartingFollowers } from "@/utils/clientFollowers"
 import { Switch } from "@/components/ui/switch"
 import { Plus, Search, Edit2, Archive, RotateCcw, User, UserCheck } from "lucide-react"
 import { toast } from "sonner"
@@ -123,7 +124,7 @@ export function ClientsPage() {
       setStatus(client.status || 'active')
       setBirthday(client.birthday || null)
       setStartDate(client.myntmore_start_date || null)
-      setStartingFollowers(client.starting_linkedin_followers || 0)
+      setStartingFollowers(getStartingFollowers(client) ?? 0)
       setClientType(getClientType(client))
     } else {
       setEditingClient(null)
@@ -318,6 +319,14 @@ export function ClientsPage() {
                 <div>
                   <h3 className="font-bold text-lg leading-tight">{client.name}</h3>
                   <p className="text-sm text-muted-foreground">{client.company || 'No Company'}</p>
+                  {(() => {
+                    const followers = getStartingFollowers(client)
+                    return followers !== null ? (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Starting Followers: <span className="font-semibold text-foreground/80">{followers.toLocaleString('en-IN')}</span>
+                      </p>
+                    ) : null
+                  })()}
                 </div>
                 <Badge variant={client.status === 'active' ? 'default' : 'secondary'} className={client.status === 'active' ? 'bg-status-on' : ''}>
                   {client.status}

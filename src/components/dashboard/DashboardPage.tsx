@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff } from "lucide-react"
+import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, Music2, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff } from "lucide-react"
 // Removed lib/notifications import
 import { Gift, Cake, Calendar, Bell, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -21,10 +21,11 @@ import { orderMetricsByGroup } from "@/utils/metricOrder"
 import { MEETING_TRACKERS, COMPANY_TOTAL_SOURCE_IDS } from "@/data/meetingTrackers"
 import { useSalesSectionSettings } from "@/hooks/useSalesSectionSettings"
 import { customMetricToMetric } from "@/hooks/useEffectiveMetrics"
-import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS } from "@/data/company_metrics"
+import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS, TJ_TIKTOK_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { findTarget } from "@/utils/targets"
 import { getClientType, sortByClientType, CLIENT_TYPE_LABELS } from "@/utils/clientType"
+import { getStartingFollowers } from "@/utils/clientFollowers"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS, LOWER_IS_BETTER_METRIC_IDS } from "@/data/metricSemantics"
 import { applySalesRates } from "@/utils/salesRates"
 import { RATE_DEPENDENCIES, computeVolumeWeightedRate } from "@/utils/rateAggregation"
@@ -944,6 +945,14 @@ export function DashboardPage() {
                   <div className="flex-1 min-w-0">
                     <h3 className="font-black text-base break-words">{client.name}</h3>
                     <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider truncate">{client.company}</p>
+                    {(() => {
+                      const startingFollowers = getStartingFollowers(client)
+                      return startingFollowers !== null ? (
+                        <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                          Starting Followers: <span className="font-bold text-foreground/80">{startingFollowers.toLocaleString('en-IN')}</span>
+                        </p>
+                      ) : null
+                    })()}
                   </div>
                   {renderFreezeButton(client.id)}
                 </div>
@@ -1147,6 +1156,7 @@ export function DashboardPage() {
   const monthTjAgg = {
     instagram: aggregateChannelRows(mtdTjRows, 'instagram', effectiveTjMetrics.instagram),
     youtube: aggregateChannelRows(mtdTjRows, 'youtube', effectiveTjMetrics.youtube),
+    tiktok: aggregateChannelRows(mtdTjRows, 'tiktok', TJ_TIKTOK_METRICS),
     newsletter: aggregateChannelRows(mtdTjRows, 'email_newsletter', effectiveTjMetrics.newsletter),
     video_pipeline: aggregateChannelRows(mtdTjRows, 'video_pipeline', effectiveTjMetrics.video),
   }
@@ -1364,12 +1374,16 @@ export function DashboardPage() {
               const unit = m.unit ?? (m.type === 'percentage' ? '%' : undefined)
               const current = tjVal(currentData, m.id)
               const prev = tjVal(prevData, m.id)
-              const inlineTarget = targetSource !== undefined ? Number(targetSource?.[m.id]?.target) : NaN
+              const sharedTarget = findTarget(tjTargets, m.id, displayWeek)
+              const inlineRaw = targetSource?.[m.id]?.target ?? (m.id === 'TJT01' ? targetSource?.TJT02?.value : undefined)
+              const inlineTarget = targetSource !== undefined && inlineRaw !== undefined && inlineRaw !== null && inlineRaw !== ''
+                ? Number(inlineRaw)
+                : NaN
               // In Monthly View `current` is a month-to-date total, so comparing it to a
               // WEEKLY target (e.g. ~4x too high) is wrong — leave the weekly column blank.
-              const target = isMonthlyView ? null : targetSource !== undefined
-                ? (inlineTarget > 0 ? inlineTarget : null)
-                : findTarget(tjTargets, m.id, displayWeek)
+              const target = isMonthlyView ? null : (
+                !isNaN(inlineTarget) && inlineTarget > 0 ? inlineTarget : sharedTarget
+              )
               const monthlyTarget = findTarget(tjMonthlyTargets, m.id, displayWeek.slice(0, 7))
               const hs = highs[m.id]
               const bestEver = hs?.value ?? null
@@ -2098,6 +2112,14 @@ export function DashboardPage() {
                               <div className="flex-1 min-w-0">
                                 <h3 className="font-black text-base break-words">{client.name}</h3>
                                 <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider truncate">{client.company}</p>
+                                {(() => {
+                                  const startingFollowers = getStartingFollowers(client)
+                                  return startingFollowers !== null ? (
+                                    <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                                      Starting Followers: <span className="font-bold text-foreground/80">{startingFollowers.toLocaleString('en-IN')}</span>
+                                    </p>
+                                  ) : null
+                                })()}
                               </div>
                               {renderFreezeButton(client.id)}
                             </div>
@@ -2396,6 +2418,7 @@ export function DashboardPage() {
                       {[
                         { title: 'Instagram', icon: Instagram, metrics: effectiveTjMetrics.instagram, current: isMonthlyView ? monthTjAgg.instagram : tjData?.instagram, prev: isMonthlyView ? null : tjPrev?.instagram, mtd: monthTjAgg.instagram },
                         { title: 'YouTube', icon: Youtube, metrics: effectiveTjMetrics.youtube, current: isMonthlyView ? monthTjAgg.youtube : tjData?.youtube, prev: isMonthlyView ? null : tjPrev?.youtube, mtd: monthTjAgg.youtube },
+                        { title: 'TikTok', icon: Music2, metrics: TJ_TIKTOK_METRICS, current: isMonthlyView ? monthTjAgg.tiktok : tjData?.tiktok, prev: isMonthlyView ? null : tjPrev?.tiktok, mtd: monthTjAgg.tiktok, targetSource: tjData?.tiktok },
                         { title: 'Newsletter', icon: Mail, metrics: effectiveTjMetrics.newsletter, current: isMonthlyView ? monthTjAgg.newsletter : tjData?.email_newsletter, prev: isMonthlyView ? null : tjPrev?.email_newsletter, mtd: monthTjAgg.newsletter },
                         { title: 'Video Pipeline', icon: Mic, metrics: effectiveTjMetrics.video, current: isMonthlyView ? monthTjAgg.video_pipeline : tjData?.video_pipeline, prev: isMonthlyView ? null : tjPrev?.video_pipeline, mtd: monthTjAgg.video_pipeline },
                       ].map(channel => renderCompanyBlock({
@@ -2407,6 +2430,7 @@ export function DashboardPage() {
                         prev: channel.prev,
                         mtd: channel.mtd,
                         highs: tjLifetimeHighs,
+                        targetSource: channel.targetSource,
                       }))}
                     </div>
                   ) : (
