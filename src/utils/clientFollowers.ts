@@ -14,6 +14,7 @@ const EXTERNAL_CLIENT_STARTING_FOLLOWERS: Array<{
   { match: n => n.startsWith('amey'), followers: 5095 },
   { match: n => n.startsWith('chaitu'), followers: 1963 },
   { match: n => n === 'dev' || n.startsWith('dev '), followers: 2092 },
+  { match: n => n.startsWith('divya'), followers: 5702 },
   { match: n => n.includes('ganesan'), followers: 19656 },
   { match: n => n.startsWith('neil'), followers: 7483 },
   { match: n => n.startsWith('ramesh'), followers: 2870 },
