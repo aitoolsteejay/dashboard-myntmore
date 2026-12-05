@@ -97,6 +97,53 @@ export type Database = {
           },
         ]
       }
+      aha_moments: {
+        Row: {
+          category: string
+          client_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          emoji: string | null
+          id: string
+          month: string
+          scope: string
+          title: string
+        }
+        Insert: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          emoji?: string | null
+          id?: string
+          month?: string
+          scope?: string
+          title: string
+        }
+        Update: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          emoji?: string | null
+          id?: string
+          month?: string
+          scope?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aha_moments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_weekly_data: {
         Row: {
           acceptance_rate: number | null

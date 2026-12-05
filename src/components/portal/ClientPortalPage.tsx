@@ -27,6 +27,7 @@ import { LogOut, TrendingUp, Users, FileText, BarChart2, Loader2, ArrowUpRight, 
 import { cn } from '@/lib/utils'
 import myntmoreLogo from '@/assets/myntmore-logo.png'
 import { assertClientRow, assertClientRows } from '@/utils/clientScope'
+import { AHA_CATEGORY_LABELS, getAhaMomentCategory } from '@/utils/ahaMoments'
 import { toast } from 'sonner'
 
 // ─── Reports tab helpers ────────────────────────────────────────────────────
@@ -1032,7 +1033,19 @@ export function ClientPortalPage() {
                             <div className="flex items-start gap-3">
                               <span className="text-3xl leading-none mt-0.5">{m.emoji || '🎉'}</span>
                               <div>
-                                <p className="font-black text-base leading-tight">{m.title}</p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-black text-base leading-tight">{m.title}</p>
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider',
+                                      getAhaMomentCategory(m) === 'leadgen'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-blue-100 text-blue-800'
+                                    )}
+                                  >
+                                    {AHA_CATEGORY_LABELS[getAhaMomentCategory(m)]}
+                                  </span>
+                                </div>
                                 {m.description && (
                                   <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{m.description}</p>
                                 )}

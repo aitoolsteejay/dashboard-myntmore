@@ -6,6 +6,7 @@ import { assertClientRows } from '@/utils/clientScope'
 import { ALL_METRICS, Metric } from '@/data/metrics'
 import { customMetricToMetric } from '@/hooks/useEffectiveMetrics'
 import { calcRateCapped } from '@/utils/readMetric'
+import { getAhaMomentMonth } from '@/utils/ahaMoments'
 
 type EomClient = { id: string; name: string; company: string | null }
 
@@ -149,8 +150,8 @@ export async function generateEomReport({ client, month, logoUrl, download = tru
       .eq('client_id', client.id).order('started_date'),
     supabase.from('campaign_weekly_data').select('campaign_id, client_id, week_start, conn_requests_sent, accepted, answered, positive_replies, negative_replies, hot_leads, meetings_booked, existing_conn_sent, existing_conn_replied, notes')
       .eq('client_id', client.id).gte('week_start', current.start).lte('week_start', current.end).order('week_start'),
-    (supabase as any).from('aha_moments').select('client_id, title, description, created_at').eq('client_id', client.id)
-      .gte('created_at', `${current.start}T00:00:00+05:30`).lte('created_at', `${current.end}T23:59:59+05:30`).order('created_at'),
+    (supabase as any).from('aha_moments').select('client_id, title, description, category, month, created_at').eq('client_id', client.id)
+      .order('created_at'),
     supabase.from('custom_metrics').select('*').eq('client_id', client.id).eq('archived', false).order('sort_order', { ascending: true }),
   ])
   if (weeksError) throw weeksError
@@ -161,6 +162,7 @@ export async function generateEomReport({ client, month, logoUrl, download = tru
   const campaigns = assertClientRows(campaignsRaw, client.id, 'EOM campaigns')
   const campaignRows = assertClientRows(campaignRowsRaw, client.id, 'EOM campaign data')
   const moments = assertClientRows(momentsRaw, client.id, 'EOM highlights')
+    .filter((m: any) => getAhaMomentMonth(m) === month)
   const customMetrics = assertClientRows(customMetricsRaw, client.id, 'EOM custom metrics').map(customMetricToMetric)
   const monthRows = weeks.filter(row => String(row.week_start).slice(0, 7) === month)
   if (!monthRows.length) throw new Error(`No submitted dashboard data is available for ${monthLabel(month)}.`)

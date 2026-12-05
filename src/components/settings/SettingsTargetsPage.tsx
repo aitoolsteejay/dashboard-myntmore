@@ -15,6 +15,7 @@ import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS } from "@/data/metricSemantics"
 import { nowAsIST } from "@/utils/dateUtils"
 import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS } from "@/data/company_metrics"
+import { AHA_METRIC_IDS, DEFAULT_AHA_MONTHLY_TARGET, getAhaMomentCategory, getAhaMomentMonth, getAhaMomentScope } from "@/utils/ahaMoments"
 
 interface TargetRowProps {
   metric: Metric
@@ -48,7 +49,7 @@ function TargetRow({ metric, currentTarget, previousTarget, mtdActual, onChange,
         <input
           type="number"
           value={currentTarget ?? ''}
-          placeholder="-"
+          placeholder={metric.id.includes('AHA_') ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-'}
           onChange={(e) => onChange(metric.id, Number(e.target.value))}
           onWheel={(e) => e.currentTarget.blur()}
           style={{
@@ -115,7 +116,24 @@ const COLD_EMAIL_INTERNAL_METRICS = [
   { id: 'SO54', name: 'Positive Reply Rate', auto: true },
   { id: 'SO55', name: 'Replied with OOO', auto: false },
 ]
-const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55'] // only non-auto ones get targets
+const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', AHA_METRIC_IDS.sales.content, AHA_METRIC_IDS.sales.leadgen] // only non-auto ones get targets
+
+const CLIENT_AHA_METRICS: Metric[] = [
+  { id: AHA_METRIC_IDS.client.content, name: 'Content Aha Moments', type: 'number', category: 'content', group: 'Aha Moments', hasTarget: true, hasNote: false },
+  { id: AHA_METRIC_IDS.client.leadgen, name: 'Lead Gen Aha Moments', type: 'number', category: 'leadgen', group: 'Aha Moments', hasTarget: true, hasNote: false },
+]
+const TJ_AHA_METRICS: CompanyMetric[] = [
+  { id: AHA_METRIC_IDS.tj.content, name: 'Content Aha Moments', type: 'number', hasTarget: true },
+  { id: AHA_METRIC_IDS.tj.leadgen, name: 'Lead Gen Aha Moments', type: 'number', hasTarget: true },
+]
+const MM_AHA_METRICS: CompanyMetric[] = [
+  { id: AHA_METRIC_IDS.mm.content, name: 'Content Aha Moments', type: 'number', hasTarget: true },
+  { id: AHA_METRIC_IDS.mm.leadgen, name: 'Lead Gen Aha Moments', type: 'number', hasTarget: true },
+]
+const SALES_AHA_METRICS = [
+  { id: AHA_METRIC_IDS.sales.content, name: 'Content Aha Moments', auto: false },
+  { id: AHA_METRIC_IDS.sales.leadgen, name: 'Lead Gen Aha Moments', auto: false },
+]
 
 export function SettingsTargetsPage() {
   const { user } = useAuth()
@@ -149,7 +167,8 @@ export function SettingsTargetsPage() {
     { title: 'TikTok', metrics: TJ_TIKTOK_METRICS.filter(metric => metric.hasTarget) },
     { title: 'Newsletter', metrics: effectiveTjMetrics.newsletter.filter(metric => metric.hasTarget) },
     { title: 'Video Pipeline', metrics: effectiveTjMetrics.video.filter(metric => metric.hasTarget) },
-  ], [effectiveTjMetrics])
+    ...(targetType === 'monthly' ? [{ title: 'Aha Moments (Monthly)', metrics: TJ_AHA_METRICS }] : []),
+  ], [effectiveTjMetrics, targetType])
   const TJ_TARGET_METRIC_IDS = useMemo(
     () => TJ_TARGET_GROUPS.flatMap(group => group.metrics.map(metric => metric.id)),
     [TJ_TARGET_GROUPS]
@@ -296,6 +315,18 @@ export function SettingsTargetsPage() {
       if (metric.type === 'percentage' && counts[metric.id]) actuals[metric.id] = actuals[metric.id] / counts[metric.id]
     })
 
+    if (type === 'monthly') {
+      const { data: ahaRows } = await supabase
+        .from('aha_moments')
+        .select('*')
+        .eq('client_id', clientId)
+      const monthRows = (ahaRows ?? []).filter(
+        r => getAhaMomentScope(r) === 'client' && getAhaMomentMonth(r) === p
+      )
+      actuals[AHA_METRIC_IDS.client.content] = monthRows.filter(r => getAhaMomentCategory(r) === 'content').length
+      actuals[AHA_METRIC_IDS.client.leadgen] = monthRows.filter(r => getAhaMomentCategory(r) === 'leadgen').length
+    }
+
     setMTDActuals(actuals)
   }
 
@@ -360,7 +391,14 @@ export function SettingsTargetsPage() {
     const { data } = await supabase.from('sales_weekly_data').select('cold_email').in('week_start', starts)
     const sums: Record<string, number> = {}, counts: Record<string, number> = {}
     ;(data || []).forEach(row => SALES_TARGET_METRIC_IDS.forEach(id => { const v = (row.cold_email as any)?.[id]; if (v !== null && v !== undefined && !isNaN(Number(v))) { sums[id] = (sums[id] || 0) + Number(v); counts[id] = (counts[id] || 0) + 1 } }))
-    setSalesActuals(Object.fromEntries(Object.keys(sums).map(id => [id, type === 'monthly' && (id === 'SO52' || id === 'SO54') ? sums[id] / counts[id] : sums[id]])))
+    const actuals: Record<string, number> = Object.fromEntries(Object.keys(sums).map(id => [id, type === 'monthly' && (id === 'SO52' || id === 'SO54') ? sums[id] / counts[id] : sums[id]]))
+    if (type === 'monthly') {
+      const { data: ahaRows } = await supabase.from('aha_moments').select('*').is('client_id', null)
+      const monthRows = (ahaRows ?? []).filter(r => getAhaMomentScope(r) === 'sales' && getAhaMomentMonth(r) === p)
+      actuals[AHA_METRIC_IDS.sales.content] = monthRows.filter(r => getAhaMomentCategory(r) === 'content').length
+      actuals[AHA_METRIC_IDS.sales.leadgen] = monthRows.filter(r => getAhaMomentCategory(r) === 'leadgen').length
+    }
+    setSalesActuals(actuals)
   }
 
   useEffect(() => {
@@ -444,7 +482,8 @@ export function SettingsTargetsPage() {
     { title: 'SEO', metrics: MM_SEO_METRICS.filter(m => m.hasTarget) },
     { title: 'Other Channels', metrics: MM_OTHER_METRICS.filter(m => m.hasTarget) },
     { title: 'Ads', metrics: MM_ADS_METRICS.filter(m => m.hasTarget) },
-  ], [])
+    ...(targetType === 'monthly' ? [{ title: 'Aha Moments (Monthly)', metrics: MM_AHA_METRICS }] : []),
+  ], [targetType])
   const MM_TARGET_METRIC_IDS = useMemo(() => MM_TARGET_GROUPS.flatMap(g => g.metrics.map(m => m.id)), [MM_TARGET_GROUPS])
   const loadMmTargets = async (type: 'weekly' | 'monthly', p: string) => {
     const { data } = await supabase.from('targets').select('metric_id,target_value').is('client_id', null).eq('target_type', type).eq('period', p).in('metric_id', MM_TARGET_METRIC_IDS)
@@ -454,7 +493,14 @@ export function SettingsTargetsPage() {
     const { data } = await supabase.from('mm_weekly_data').select('week_start,linkedin,instagram,website,quora,reddit,ads').in('week_start', type === 'weekly' ? [p] : weeksInMonth(p)).order('week_start', { ascending: true })
     const sums: Record<string, number> = {}, counts: Record<string, number> = {}
     ;(data || []).forEach(row => MM_TARGET_GROUPS.forEach(g => g.metrics.forEach(m => { const columns = g.title === 'LinkedIn' ? ['linkedin'] : g.title === 'Instagram' ? ['instagram'] : g.title === 'Website' || g.title === 'SEO' ? ['website'] : g.title === 'Other Channels' ? ['quora','reddit'] : ['ads']; const raw = columns.map(c => (row as any)[c]?.[m.id]?.value).find(v => v !== undefined && v !== null); if (raw !== undefined && !isNaN(Number(raw))) { sums[m.id] = CUMULATIVE_METRIC_IDS.has(m.id) ? Number(raw) : (sums[m.id] || 0) + Number(raw); counts[m.id] = (counts[m.id] || 0) + 1 } })))
-    setMmActuals(Object.fromEntries(Object.keys(sums).map(id => [id, type === 'monthly' && (MM_TARGET_GROUPS.flatMap(g => g.metrics).find(m => m.id === id)?.type === 'percentage' || AVERAGED_NUMBER_IDS.has(id)) ? sums[id] / counts[id] : sums[id]])))
+    const actuals: Record<string, number> = Object.fromEntries(Object.keys(sums).map(id => [id, type === 'monthly' && (MM_TARGET_GROUPS.flatMap(g => g.metrics).find(m => m.id === id)?.type === 'percentage' || AVERAGED_NUMBER_IDS.has(id)) ? sums[id] / counts[id] : sums[id]]))
+    if (type === 'monthly') {
+      const { data: ahaRows } = await supabase.from('aha_moments').select('*').is('client_id', null)
+      const monthRows = (ahaRows ?? []).filter(r => getAhaMomentScope(r) === 'mm' && getAhaMomentMonth(r) === p)
+      actuals[AHA_METRIC_IDS.mm.content] = monthRows.filter(r => getAhaMomentCategory(r) === 'content').length
+      actuals[AHA_METRIC_IDS.mm.leadgen] = monthRows.filter(r => getAhaMomentCategory(r) === 'leadgen').length
+    }
+    setMmActuals(actuals)
   }
   useEffect(() => { if (activeSection !== 'mm') return; const p = targetType === 'weekly' ? selectedWeekStart : selectedMonth; loadMmTargets(targetType, p); loadMmActuals(targetType, p) }, [activeSection, targetType, selectedWeekStart, selectedMonth, MM_TARGET_METRIC_IDS])
   const saveMmTargets = async () => {
@@ -499,6 +545,12 @@ export function SettingsTargetsPage() {
       if (sums[metricId] === undefined) return
       actuals[metricId] = tjPercentageIds.has(metricId) ? sums[metricId] / counts[metricId] : sums[metricId]
     })
+    if (type === 'monthly') {
+      const { data: ahaRows } = await supabase.from('aha_moments').select('*').is('client_id', null)
+      const monthRows = (ahaRows ?? []).filter(r => getAhaMomentScope(r) === 'tj' && getAhaMomentMonth(r) === p)
+      actuals[AHA_METRIC_IDS.tj.content] = monthRows.filter(r => getAhaMomentCategory(r) === 'content').length
+      actuals[AHA_METRIC_IDS.tj.leadgen] = monthRows.filter(r => getAhaMomentCategory(r) === 'leadgen').length
+    }
     setTjActuals(actuals)
   }
 
@@ -581,7 +633,7 @@ export function SettingsTargetsPage() {
             type="number"
             onWheel={(e) => e.currentTarget.blur()}
             value={target ?? ''}
-            placeholder="-"
+            placeholder={metric.id.includes('AHA_') ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-'}
             onChange={event => setValues(previous => ({ ...previous, [metric.id]: Number(event.target.value) }))}
             style={{ width: '90px', padding: '6px 10px', border: '1px solid #E5E5E5', borderRadius: '6px', fontSize: '14px', fontWeight: '600', textAlign: 'right', outline: 'none' }}
             onFocus={event => event.target.style.borderColor = '#FFC947'}
@@ -766,7 +818,10 @@ export function SettingsTargetsPage() {
                 </tr>
               </thead>
               <tbody>
-                {COLD_EMAIL_INTERNAL_METRICS.filter(m => !m.auto).map(m => {
+                {[
+                  ...COLD_EMAIL_INTERNAL_METRICS.filter(m => !m.auto),
+                  ...(targetType === 'monthly' ? SALES_AHA_METRICS : []),
+                ].map(m => {
                   const target = salesTargetValues[m.id]
                   const actual = salesActuals[m.id]
                   const ach = target && actual !== undefined ? Math.round((actual / target) * 100) : null
@@ -782,7 +837,7 @@ export function SettingsTargetsPage() {
                           type="number"
                           onWheel={(e) => e.currentTarget.blur()}
                           value={target ?? ''}
-                          placeholder="-"
+                          placeholder={m.id.includes('AHA_') ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-'}
                           onChange={e => setSalesTargetValues(prev => ({ ...prev, [m.id]: Number(e.target.value) }))}
                           style={{ width: '90px', padding: '6px 10px', border: '1px solid #E5E5E5', borderRadius: '6px', fontSize: '14px', fontWeight: '600', textAlign: 'right', outline: 'none' }}
                           onFocus={e => e.target.style.borderColor = '#FFC947'}
@@ -894,6 +949,7 @@ export function SettingsTargetsPage() {
           <tbody>
             {renderSection("Content Metrics", targetableContent)}
             {renderSection("Lead Gen Metrics", targetableLeadGen)}
+            {targetType === 'monthly' && renderSection("Aha Moments (Monthly)", CLIENT_AHA_METRICS)}
           </tbody>
         </table>
         

@@ -26,6 +26,13 @@ import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { findTarget } from "@/utils/targets"
 import { getClientType, sortByClientType, CLIENT_TYPE_LABELS } from "@/utils/clientType"
 import { getStartingFollowers } from "@/utils/clientFollowers"
+import { AhaMomentsSection } from "./AhaMomentsSection"
+import {
+  filterAhaMomentsForSection,
+  getAhaMomentCategory,
+  getAhaMomentMonth,
+  getAhaMonthlyTarget,
+} from "@/utils/ahaMoments"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS, LOWER_IS_BETTER_METRIC_IDS } from "@/data/metricSemantics"
 import { applySalesRates } from "@/utils/salesRates"
 import { RATE_DEPENDENCIES, computeVolumeWeightedRate } from "@/utils/rateAggregation"
@@ -207,6 +214,7 @@ export function DashboardPage() {
   const [monthWeeklyData, setMonthWeeklyData] = useState<WeeklyDataSummary[]>([])
   const [targets, setTargets] = useState<MetricTarget[]>([])
   const [monthlyTargets, setMonthlyTargets] = useState<MetricTarget[]>([])
+  const [ahaMoments, setAhaMoments] = useState<any[]>([])
   const [highScores, setHighScores] = useState<HighScore[]>([])
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null)
   const [actionables, setActionables] = useState<Actionable[]>([])
@@ -248,6 +256,43 @@ export function DashboardPage() {
 
   const customMetricsFor = (clientId: string, category: 'content' | 'leadgen') =>
     (customMetricsByClient[clientId] ?? []).filter(m => m.category === category)
+
+  const handleAhaMomentCreated = (row: any) => setAhaMoments(prev => [row, ...prev])
+  const handleAhaMomentDeleted = (id: string) => setAhaMoments(prev => prev.filter(m => m.id !== id))
+  const refreshMonthlyTargets = async () => {
+    const { data, error } = await pagedSelect((a, b) =>
+      supabase.from('targets').select('*').lte('period', displayWeek.slice(0, 7)).eq('target_type', 'monthly').order('id').range(a, b)
+    )
+    if (!error && data) setMonthlyTargets(data)
+  }
+
+  const renderClientAhaSummary = (clientId: string, clientMonthlyTargetsList: any[]) => {
+    const contentOn = isServiceEnabled(clientId, 'content')
+    const leadgenOn = isServiceEnabled(clientId, 'leadgen')
+    if (!contentOn && !leadgenOn) return null
+    const monthKey = displayWeek.slice(0, 7)
+    const clientMoments = filterAhaMomentsForSection(ahaMoments, 'client', clientId)
+      .filter(m => getAhaMomentMonth(m) === monthKey)
+    const contentCount = clientMoments.filter(m => getAhaMomentCategory(m) === 'content').length
+    const leadgenCount = clientMoments.filter(m => getAhaMomentCategory(m) === 'leadgen').length
+    const contentTarget = getAhaMonthlyTarget(clientMonthlyTargetsList, 'client', 'content', monthKey)
+    const leadgenTarget = getAhaMonthlyTarget(clientMonthlyTargetsList, 'client', 'leadgen', monthKey)
+    return (
+      <p className="text-[10px] font-semibold text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
+        <span>Aha (Mo):</span>
+        {contentOn && (
+          <span className={cn('font-bold', contentCount >= contentTarget ? 'text-green-600' : 'text-foreground/80')}>
+            Content {contentCount}/{contentTarget}
+          </span>
+        )}
+        {leadgenOn && (
+          <span className={cn('font-bold', leadgenCount >= leadgenTarget ? 'text-green-600' : 'text-foreground/80')}>
+            Lead Gen {leadgenCount}/{leadgenTarget}
+          </span>
+        )}
+      </p>
+    )
+  }
 
   const activeMetricsFor = (clientId: string, category: 'content' | 'leadgen') => {
     const metrics = orderMetricsByGroup([...(category === 'content' ? CONTENT_METRICS : LEADGEN_METRICS), ...customMetricsFor(clientId, category)])
@@ -953,6 +998,7 @@ export function DashboardPage() {
                         </p>
                       ) : null
                     })()}
+                    {renderClientAhaSummary(client.id, clientMonthlyTargets)}
                   </div>
                   {renderFreezeButton(client.id)}
                 </div>
@@ -1046,6 +1092,21 @@ export function DashboardPage() {
                       ))}
                     </TableBody>
                   </Table>
+                  <div className="p-4 pt-0">
+                    <AhaMomentsSection
+                      scope="client"
+                      clientId={client.id}
+                      month={displayWeek.slice(0, 7)}
+                      monthlyTargets={clientMonthlyTargets}
+                      isAdmin={isAdmin}
+                      contentEnabled={isServiceEnabled(client.id, 'content')}
+                      leadgenEnabled={isServiceEnabled(client.id, 'leadgen')}
+                      moments={ahaMoments}
+                      onMomentCreated={handleAhaMomentCreated}
+                      onMomentDeleted={handleAhaMomentDeleted}
+                      onTargetUpdated={refreshMonthlyTargets}
+                    />
+                  </div>
                 </div>
               )}
             </Card>
@@ -1542,6 +1603,7 @@ export function DashboardPage() {
         supabase.from('mm_weekly_data').select('*').gte('week_start', weekStart.slice(0, 7) + '-01').lte('week_start', monthEnd),
         supabase.from('client_settings').select('client_id, active_content_metrics, active_leadgen_metrics, content_enabled, leadgen_enabled'),
         supabase.from('custom_metrics').select('*').eq('archived', false).order('sort_order', { ascending: true }),
+        supabase.from('aha_moments').select('*').order('created_at', { ascending: false }),
       ])
       const dashboardError = dashboardResults.find(result => result.error)?.error
       if (dashboardError) throw dashboardError
@@ -1570,6 +1632,7 @@ export function DashboardPage() {
         { data: monthMmRes },
         { data: clientSettingsRes },
         { data: customMetricsRes },
+        { data: ahaMomentsRes },
       ] = dashboardResults
 
       if (requestId !== dashboardRequestRef.current) return
@@ -1589,6 +1652,7 @@ export function DashboardPage() {
       setActionables(actionablesData || [])
       setTargets(targetsData || [])
       setMonthlyTargets(monthlyTargetsData || [])
+      setAhaMoments(ahaMomentsRes || [])
       setHighScores(highScoresData || [])
       setProcessesData(pData || [])
       setProcessesUpdates(pUpdates || [])
@@ -1998,27 +2062,40 @@ export function DashboardPage() {
               <div className="space-y-4">
                 <SectionHeader title={`Sales & Outreach${isMonthlyView ? ' (Month to Date)' : ''}`} id="sales" icon={TrendingUp} />
                 {!collapsedSections.has('sales') && (
-                  (isMonthlyView ? monthSalesRows.length > 0 : !!salesData) ? (
-                    <div className="grid grid-cols-1 gap-8">
-                      {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
-                        key: section.title,
-                        title: section.title,
-                        icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,
-                        metrics: section.metrics,
-                        current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
-                        prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
-                        mtd: monthSalesAgg[section.key],
-                        highs: salesLifetimeHighs,
-                      }))}
-                    </div>
-                  ) : (
-                    <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
-                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No sales data submitted for this week</p>
-                      <Button asChild variant="link" className="text-gold font-bold mt-2">
-                        <Link to="/sales">Go to Sales Entry →</Link>
-                      </Button>
-                    </Card>
-                  )
+                  <>
+                    {(isMonthlyView ? monthSalesRows.length > 0 : !!salesData) ? (
+                      <div className="grid grid-cols-1 gap-8">
+                        {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
+                          key: section.title,
+                          title: section.title,
+                          icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,
+                          metrics: section.metrics,
+                          current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
+                          prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
+                          mtd: monthSalesAgg[section.key],
+                          highs: salesLifetimeHighs,
+                        }))}
+                      </div>
+                    ) : (
+                      <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
+                        <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No sales data submitted for this week</p>
+                        <Button asChild variant="link" className="text-gold font-bold mt-2">
+                          <Link to="/sales">Go to Sales Entry →</Link>
+                        </Button>
+                      </Card>
+                    )}
+                    <AhaMomentsSection
+                      scope="sales"
+                      title="Sales & Outreach — Aha Moments"
+                      month={displayWeek.slice(0, 7)}
+                      monthlyTargets={tjMonthlyTargets}
+                      isAdmin={isAdmin}
+                      moments={ahaMoments}
+                      onMomentCreated={handleAhaMomentCreated}
+                      onMomentDeleted={handleAhaMomentDeleted}
+                      onTargetUpdated={refreshMonthlyTargets}
+                    />
+                  </>
                 )}
               </div>
 
@@ -2120,6 +2197,7 @@ export function DashboardPage() {
                                     </p>
                                   ) : null
                                 })()}
+                                {renderClientAhaSummary(client.id, clientMonthlyTargets)}
                               </div>
                               {renderFreezeButton(client.id)}
                             </div>
@@ -2355,7 +2433,19 @@ export function DashboardPage() {
                                   </div>
 
                                   {/* Aha Moments */}
-                                  <AhaMomentsAdmin clientId={client.id} />
+                                  <AhaMomentsSection
+                                    scope="client"
+                                    clientId={client.id}
+                                    month={displayWeek.slice(0, 7)}
+                                    monthlyTargets={clientMonthlyTargets}
+                                    isAdmin={isAdmin}
+                                    contentEnabled={isServiceEnabled(client.id, 'content')}
+                                    leadgenEnabled={isServiceEnabled(client.id, 'leadgen')}
+                                    moments={ahaMoments}
+                                    onMomentCreated={handleAhaMomentCreated}
+                                    onMomentDeleted={handleAhaMomentDeleted}
+                                    onTargetUpdated={refreshMonthlyTargets}
+                                  />
 
                                   {/* Weekly Summary Footer */}
                                   {(() => {
@@ -2413,34 +2503,47 @@ export function DashboardPage() {
               <div className="space-y-4">
                 <SectionHeader title={`TJ Personal Brand${isMonthlyView ? ' (Month to Date)' : ''}`} id="tj" icon={Star} />
                 {!collapsedSections.has('tj') && (
-                  (isMonthlyView ? monthTjRows.length > 0 : !!tjData) ? (
-                    <div className="grid grid-cols-1 gap-8">
-                      {[
-                        { title: 'Instagram', icon: Instagram, metrics: effectiveTjMetrics.instagram, current: isMonthlyView ? monthTjAgg.instagram : tjData?.instagram, prev: isMonthlyView ? null : tjPrev?.instagram, mtd: monthTjAgg.instagram },
-                        { title: 'YouTube', icon: Youtube, metrics: effectiveTjMetrics.youtube, current: isMonthlyView ? monthTjAgg.youtube : tjData?.youtube, prev: isMonthlyView ? null : tjPrev?.youtube, mtd: monthTjAgg.youtube },
-                        { title: 'TikTok', icon: Music2, metrics: TJ_TIKTOK_METRICS, current: isMonthlyView ? monthTjAgg.tiktok : tjData?.tiktok, prev: isMonthlyView ? null : tjPrev?.tiktok, mtd: monthTjAgg.tiktok, targetSource: tjData?.tiktok },
-                        { title: 'Newsletter', icon: Mail, metrics: effectiveTjMetrics.newsletter, current: isMonthlyView ? monthTjAgg.newsletter : tjData?.email_newsletter, prev: isMonthlyView ? null : tjPrev?.email_newsletter, mtd: monthTjAgg.newsletter },
-                        { title: 'Video Pipeline', icon: Mic, metrics: effectiveTjMetrics.video, current: isMonthlyView ? monthTjAgg.video_pipeline : tjData?.video_pipeline, prev: isMonthlyView ? null : tjPrev?.video_pipeline, mtd: monthTjAgg.video_pipeline },
-                      ].map(channel => renderCompanyBlock({
-                        key: `tj:${channel.title}`,
-                        title: channel.title,
-                        icon: channel.icon,
-                        metrics: channel.metrics,
-                        current: channel.current,
-                        prev: channel.prev,
-                        mtd: channel.mtd,
-                        highs: tjLifetimeHighs,
-                        targetSource: channel.targetSource,
-                      }))}
-                    </div>
-                  ) : (
-                    <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
-                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No data submitted for this week</p>
-                      <Button asChild variant="link" className="text-gold font-bold mt-2">
-                        <Link to="/tj-personal-brand">Go to TJ Brand Entry →</Link>
-                      </Button>
-                    </Card>
-                  )
+                  <>
+                    {(isMonthlyView ? monthTjRows.length > 0 : !!tjData) ? (
+                      <div className="grid grid-cols-1 gap-8">
+                        {[
+                          { title: 'Instagram', icon: Instagram, metrics: effectiveTjMetrics.instagram, current: isMonthlyView ? monthTjAgg.instagram : tjData?.instagram, prev: isMonthlyView ? null : tjPrev?.instagram, mtd: monthTjAgg.instagram },
+                          { title: 'YouTube', icon: Youtube, metrics: effectiveTjMetrics.youtube, current: isMonthlyView ? monthTjAgg.youtube : tjData?.youtube, prev: isMonthlyView ? null : tjPrev?.youtube, mtd: monthTjAgg.youtube },
+                          { title: 'TikTok', icon: Music2, metrics: TJ_TIKTOK_METRICS, current: isMonthlyView ? monthTjAgg.tiktok : tjData?.tiktok, prev: isMonthlyView ? null : tjPrev?.tiktok, mtd: monthTjAgg.tiktok, targetSource: tjData?.tiktok },
+                          { title: 'Newsletter', icon: Mail, metrics: effectiveTjMetrics.newsletter, current: isMonthlyView ? monthTjAgg.newsletter : tjData?.email_newsletter, prev: isMonthlyView ? null : tjPrev?.email_newsletter, mtd: monthTjAgg.newsletter },
+                          { title: 'Video Pipeline', icon: Mic, metrics: effectiveTjMetrics.video, current: isMonthlyView ? monthTjAgg.video_pipeline : tjData?.video_pipeline, prev: isMonthlyView ? null : tjPrev?.video_pipeline, mtd: monthTjAgg.video_pipeline },
+                        ].map(channel => renderCompanyBlock({
+                          key: `tj:${channel.title}`,
+                          title: channel.title,
+                          icon: channel.icon,
+                          metrics: channel.metrics,
+                          current: channel.current,
+                          prev: channel.prev,
+                          mtd: channel.mtd,
+                          highs: tjLifetimeHighs,
+                          targetSource: channel.targetSource,
+                        }))}
+                      </div>
+                    ) : (
+                      <Card className="border border-dashed py-10 flex flex-col items-center justify-center bg-muted/5">
+                        <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No data submitted for this week</p>
+                        <Button asChild variant="link" className="text-gold font-bold mt-2">
+                          <Link to="/tj-personal-brand">Go to TJ Brand Entry →</Link>
+                        </Button>
+                      </Card>
+                    )}
+                    <AhaMomentsSection
+                      scope="tj"
+                      title="TJ Personal Brand — Aha Moments"
+                      month={displayWeek.slice(0, 7)}
+                      monthlyTargets={tjMonthlyTargets}
+                      isAdmin={isAdmin}
+                      moments={ahaMoments}
+                      onMomentCreated={handleAhaMomentCreated}
+                      onMomentDeleted={handleAhaMomentDeleted}
+                      onTargetUpdated={refreshMonthlyTargets}
+                    />
+                  </>
                 )}
               </div>
 
@@ -2448,42 +2551,55 @@ export function DashboardPage() {
               <div className="space-y-4">
                 <SectionHeader title={`MM Company Content${isMonthlyView ? ' (Month to Date)' : ''}`} id="mm" icon={Globe} />
                 {!collapsedSections.has('mm') && (
-                  (isMonthlyView ? monthMmRows.length > 0 : !!mmData) ? (
-                    <div className="grid grid-cols-1 gap-8">
-                      {[
-                        { title: 'MM LinkedIn', icon: Linkedin, metrics: MM_LINKEDIN_METRICS, raw: asDashboardRecord(mmData?.linkedin), rawPrev: asDashboardRecord(prevMmData?.linkedin), mtd: monthMmAgg.linkedin, derive: true },
-                        { title: 'MM Instagram', icon: Instagram, metrics: MM_INSTAGRAM_METRICS, raw: asDashboardRecord(mmData?.instagram), rawPrev: asDashboardRecord(prevMmData?.instagram), mtd: monthMmAgg.instagram },
-                        { title: 'Website Analytics', icon: Globe, metrics: MM_WEBSITE_METRICS, raw: asDashboardRecord(mmData?.website), rawPrev: asDashboardRecord(prevMmData?.website), mtd: monthMmAgg.website },
-                        { title: 'SEO', icon: Search, metrics: MM_SEO_METRICS, raw: asDashboardRecord(mmData?.website), rawPrev: asDashboardRecord(prevMmData?.website), mtd: monthMmAgg.website },
-                        { title: 'Other Channels', icon: MessageSquare, metrics: MM_OTHER_METRICS, raw: { ...asDashboardRecord(mmData?.quora), ...asDashboardRecord(mmData?.reddit) }, rawPrev: { ...asDashboardRecord(prevMmData?.quora), ...asDashboardRecord(prevMmData?.reddit) }, mtd: { ...monthMmAgg.quora, ...monthMmAgg.reddit } },
-                        { title: 'Ads Performance', icon: TrendingUp, metrics: MM_ADS_METRICS, raw: asDashboardRecord((mmData as any)?.ads), rawPrev: asDashboardRecord((prevMmData as any)?.ads), mtd: monthMmAgg.ads },
-                        { title: 'Video Pipeline', icon: Mic, metrics: MM_VIDEO_METRICS, raw: asDashboardRecord((mmData as any)?.video_pipeline), rawPrev: asDashboardRecord((prevMmData as any)?.video_pipeline), mtd: monthMmAgg.video_pipeline },
-                      ].map(ch => renderCompanyBlock({
-                        key: ch.title,
-                        title: ch.title,
-                        icon: ch.icon,
-                        metrics: ch.metrics,
-                        // LinkedIn's total impressions/average are derived at read time
-                        // (legacy weeks stored a split), so show the derived values.
-                        current: isMonthlyView ? ch.mtd : (ch.derive ? withLinkedInImpressionTotals(ch.raw) : ch.raw),
-                        prev: isMonthlyView ? null : (ch.derive ? withLinkedInImpressionTotals(ch.rawPrev) : ch.rawPrev),
-                        mtd: ch.mtd,
-                        highs: mmLifetimeHighs,
-                        // MM targets now use the shared targets table (weekly + monthly),
-                        // just like TJ and Sales. Keep legacy inline values as a fallback
-                        // only when no configured target exists.
-                        targetSource: undefined,
-                        notes: ch.title === 'SEO' ? mmMetricNotes('website', ch.metrics) : undefined,
-                      }))}
-                    </div>
-                  ) : (
-                    <Card className="border border-dashed py-12 flex flex-col items-center justify-center bg-muted/5">
-                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No company content data submitted for this week</p>
-                      <Button asChild variant="link" className="text-gold font-bold mt-2">
-                        <Link to="/mm-content">Go to MM Content Entry →</Link>
-                      </Button>
-                    </Card>
-                  )
+                  <>
+                    {(isMonthlyView ? monthMmRows.length > 0 : !!mmData) ? (
+                      <div className="grid grid-cols-1 gap-8">
+                        {[
+                          { title: 'MM LinkedIn', icon: Linkedin, metrics: MM_LINKEDIN_METRICS, raw: asDashboardRecord(mmData?.linkedin), rawPrev: asDashboardRecord(prevMmData?.linkedin), mtd: monthMmAgg.linkedin, derive: true },
+                          { title: 'MM Instagram', icon: Instagram, metrics: MM_INSTAGRAM_METRICS, raw: asDashboardRecord(mmData?.instagram), rawPrev: asDashboardRecord(prevMmData?.instagram), mtd: monthMmAgg.instagram },
+                          { title: 'Website Analytics', icon: Globe, metrics: MM_WEBSITE_METRICS, raw: asDashboardRecord(mmData?.website), rawPrev: asDashboardRecord(prevMmData?.website), mtd: monthMmAgg.website },
+                          { title: 'SEO', icon: Search, metrics: MM_SEO_METRICS, raw: asDashboardRecord(mmData?.website), rawPrev: asDashboardRecord(prevMmData?.website), mtd: monthMmAgg.website },
+                          { title: 'Other Channels', icon: MessageSquare, metrics: MM_OTHER_METRICS, raw: { ...asDashboardRecord(mmData?.quora), ...asDashboardRecord(mmData?.reddit) }, rawPrev: { ...asDashboardRecord(prevMmData?.quora), ...asDashboardRecord(prevMmData?.reddit) }, mtd: { ...monthMmAgg.quora, ...monthMmAgg.reddit } },
+                          { title: 'Ads Performance', icon: TrendingUp, metrics: MM_ADS_METRICS, raw: asDashboardRecord((mmData as any)?.ads), rawPrev: asDashboardRecord((prevMmData as any)?.ads), mtd: monthMmAgg.ads },
+                          { title: 'Video Pipeline', icon: Mic, metrics: MM_VIDEO_METRICS, raw: asDashboardRecord((mmData as any)?.video_pipeline), rawPrev: asDashboardRecord((prevMmData as any)?.video_pipeline), mtd: monthMmAgg.video_pipeline },
+                        ].map(ch => renderCompanyBlock({
+                          key: ch.title,
+                          title: ch.title,
+                          icon: ch.icon,
+                          metrics: ch.metrics,
+                          // LinkedIn's total impressions/average are derived at read time
+                          // (legacy weeks stored a split), so show the derived values.
+                          current: isMonthlyView ? ch.mtd : (ch.derive ? withLinkedInImpressionTotals(ch.raw) : ch.raw),
+                          prev: isMonthlyView ? null : (ch.derive ? withLinkedInImpressionTotals(ch.rawPrev) : ch.rawPrev),
+                          mtd: ch.mtd,
+                          highs: mmLifetimeHighs,
+                          // MM targets now use the shared targets table (weekly + monthly),
+                          // just like TJ and Sales. Keep legacy inline values as a fallback
+                          // only when no configured target exists.
+                          targetSource: undefined,
+                          notes: ch.title === 'SEO' ? mmMetricNotes('website', ch.metrics) : undefined,
+                        }))}
+                      </div>
+                    ) : (
+                      <Card className="border border-dashed py-12 flex flex-col items-center justify-center bg-muted/5">
+                        <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No company content data submitted for this week</p>
+                        <Button asChild variant="link" className="text-gold font-bold mt-2">
+                          <Link to="/mm-content">Go to MM Content Entry →</Link>
+                        </Button>
+                      </Card>
+                    )}
+                    <AhaMomentsSection
+                      scope="mm"
+                      title="MM Company — Aha Moments"
+                      month={displayWeek.slice(0, 7)}
+                      monthlyTargets={tjMonthlyTargets}
+                      isAdmin={isAdmin}
+                      moments={ahaMoments}
+                      onMomentCreated={handleAhaMomentCreated}
+                      onMomentDeleted={handleAhaMomentDeleted}
+                      onTargetUpdated={refreshMonthlyTargets}
+                    />
+                  </>
                 )}
               </div>
 
@@ -2638,113 +2754,6 @@ export function DashboardPage() {
               onClose={() => setEditingCampaign(null)}
             />
           )}
-    </div>
-  )
-}
-
-function AhaMomentsAdmin({ clientId }: { clientId: string }) {
-  const [moments, setMoments] = useState<any[]>([])
-  const [showForm, setShowForm] = useState(false)
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [emoji, setEmoji] = useState('🎉')
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    (supabase as any).from('aha_moments').select('*')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false })
-      .then(({ data }: { data: any[] | null }) => setMoments(data || []))
-  }, [clientId])
-
-  const handlePost = async () => {
-    if (!title.trim()) return
-    setSaving(true)
-    const { data, error } = await (supabase as any).from('aha_moments').insert({
-      client_id: clientId, title: title.trim(), description: description.trim() || null, emoji,
-    }).select().single()
-    setSaving(false)
-    if (error) {
-      // Keep the form open with what was typed so nothing is lost on a failed post.
-      toast.error(`Could not post aha moment: ${error.message}`)
-      return
-    }
-    if (data) setMoments(prev => [data, ...prev])
-    setTitle(''); setDescription(''); setEmoji('🎉'); setShowForm(false)
-    toast.success('Aha moment posted!')
-  }
-
-  const handleDelete = async (id: string) => {
-    const { error } = await (supabase as any).from('aha_moments').delete().eq('id', id)
-    if (error) {
-      toast.error(`Could not delete aha moment: ${error.message}`)
-      return
-    }
-    setMoments(prev => prev.filter(m => m.id !== id))
-  }
-
-  const EMOJIS = ['🎉', '🚀', '⭐', '🏆', '💪', '🔥', '✅', '💡', '📈', '🎯']
-
-  return (
-    <div className="mt-6 border rounded-lg p-4 bg-amber-50/30 border-amber-200/60">
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-xs font-black uppercase tracking-widest flex items-center gap-1.5">
-          🎉 Aha Moments
-        </h4>
-        <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 border-gold/40 hover:bg-gold/10"
-          onClick={() => setShowForm(v => !v)}>
-          {showForm ? '✕ Cancel' : '+ Post Moment'}
-        </Button>
-      </div>
-
-      {showForm && (
-        <div className="mb-4 p-3 bg-white rounded-lg border space-y-2">
-          <div className="flex gap-1 flex-wrap">
-            {EMOJIS.map(e => (
-              <button key={e} onClick={() => setEmoji(e)}
-                className={cn("text-lg p-1 rounded transition-all", emoji === e ? "bg-gold/20 ring-2 ring-gold/40" : "hover:bg-muted")}>
-                {e}
-              </button>
-            ))}
-          </div>
-          <input
-            placeholder="Title - e.g. First meeting booked! 🏆"
-            value={title} onChange={e => setTitle(e.target.value)}
-            className="w-full border rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/40"
-          />
-          <textarea
-            placeholder="Optional details…"
-            value={description} onChange={e => setDescription(e.target.value)}
-            rows={2}
-            className="w-full border rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/40 resize-none"
-          />
-          <Button size="sm" className="bg-gold text-black hover:bg-gold/80 h-7 text-xs font-black"
-            onClick={handlePost} disabled={saving || !title.trim()}>
-            {saving ? 'Posting…' : 'Post'}
-          </Button>
-        </div>
-      )}
-
-      {moments.length === 0 ? (
-        <p className="text-xs text-muted-foreground italic">No aha moments posted yet.</p>
-      ) : (
-        <div className="space-y-2">
-          {moments.map(m => (
-            <div key={m.id} className="flex items-start gap-2 p-2.5 bg-white rounded-lg border">
-              <span className="text-xl leading-none mt-0.5">{m.emoji || '🎉'}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-black leading-tight">{m.title}</p>
-                {m.description && <p className="text-xs text-muted-foreground mt-0.5">{m.description}</p>}
-                <p className="text-[10px] text-muted-foreground mt-1">
-                  {new Date(m.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </p>
-              </div>
-              <button onClick={() => handleDelete(m.id)}
-                className="text-muted-foreground/40 hover:text-red-500 text-xs shrink-0 mt-0.5">✕</button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
