@@ -5,7 +5,7 @@ import { MEETING_TRACKER_AVG_DEAL } from '@/data/meetingTrackers'
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS } from '@/data/metricSemantics'
 import { computeLifetimeHighs, type LifetimeHighs, type RatePair } from './lifetimeHighs'
 
-const SALES_COLUMNS = ['tj_outreach', 'jahnvi_outreach', 'shirin_outreach', 'cold_email', 'enwil_meetings', 'tejas_meetings', 'meeting_tracker'] as const
+const SALES_COLUMNS = ['tj_outreach', 'jahnvi_outreach', 'shirin_outreach', 'cold_email', 'enwil_meetings', 'tejas_meetings', 'meeting_tracker', 'aha_moments'] as const
 
 export type SalesLifetimeHighs = LifetimeHighs
 

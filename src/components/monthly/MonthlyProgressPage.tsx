@@ -248,7 +248,7 @@ export function MonthlyProgressPage() {
       // recently set target for each metric rather than treating "not
       // re-entered this month" as "no target."
       const tMap: Record<string, number> = {}
-      const seenMetricIds = new Set((targetRows ?? []).map(t => t.metric_id))
+      const seenMetricIds = new Set([...(targetRows ?? []).map(t => t.metric_id), 'C45', 'L31'])
       seenMetricIds.forEach(metricId => {
         const value = findTarget(targetRows ?? [], metricId, selectedMonth)
         if (value !== null) tMap[metricId] = value

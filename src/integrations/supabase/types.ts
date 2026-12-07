@@ -1032,6 +1032,7 @@ export type Database = {
       mm_weekly_data: {
         Row: {
           ads: Json
+          aha_moments: Json
           video_pipeline: Json
           created_at: string | null
           id: string
@@ -1047,6 +1048,7 @@ export type Database = {
         }
         Insert: {
           ads?: Json
+          aha_moments?: Json
           video_pipeline?: Json
           created_at?: string | null
           id?: string
@@ -1062,6 +1064,7 @@ export type Database = {
         }
         Update: {
           ads?: Json
+          aha_moments?: Json
           video_pipeline?: Json
           created_at?: string | null
           id?: string
@@ -1232,6 +1235,7 @@ export type Database = {
       }
       sales_weekly_data: {
         Row: {
+          aha_moments: Json
           cold_email: Json | null
           created_at: string | null
           enwil_meetings: Json
@@ -1247,6 +1251,7 @@ export type Database = {
           week_start: string
         }
         Insert: {
+          aha_moments?: Json
           cold_email?: Json | null
           created_at?: string | null
           enwil_meetings?: Json
@@ -1262,6 +1267,7 @@ export type Database = {
           week_start: string
         }
         Update: {
+          aha_moments?: Json
           cold_email?: Json | null
           created_at?: string | null
           enwil_meetings?: Json
@@ -1418,6 +1424,7 @@ export type Database = {
       }
       tj_weekly_data: {
         Row: {
+          aha_moments: Json
           created_at: string | null
           email_newsletter: Json | null
           id: string
@@ -1433,6 +1440,7 @@ export type Database = {
           youtube: Json | null
         }
         Insert: {
+          aha_moments?: Json
           created_at?: string | null
           email_newsletter?: Json | null
           id?: string
@@ -1448,6 +1456,7 @@ export type Database = {
           youtube?: Json | null
         }
         Update: {
+          aha_moments?: Json
           created_at?: string | null
           email_newsletter?: Json | null
           id?: string

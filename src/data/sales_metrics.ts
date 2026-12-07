@@ -12,11 +12,11 @@ import { MEETING_TRACKERS, meetingTrackerFields } from './meetingTrackers'
 // cold-email sections share one column, so the key alone cannot identify a section).
 export type SalesSectionId =
   | 'tj_outreach' | 'jahnvi_outreach' | 'shirin_outreach' | 'cold_email_waalaxy' | 'cold_emailing'
-  | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker'
+  | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker' | 'aha_moments'
 
 export interface SalesSection {
   id: SalesSectionId
-  key: 'tj_outreach' | 'jahnvi_outreach' | 'shirin_outreach' | 'cold_email' | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker'
+  key: 'tj_outreach' | 'jahnvi_outreach' | 'shirin_outreach' | 'cold_email' | 'enwil_meetings' | 'tejas_meetings' | 'meeting_tracker' | 'aha_moments'
   title: string
   metrics: CompanyMetric[]
 }
@@ -87,6 +87,13 @@ export const SALES_SECTIONS: SalesSection[] = [
       p('SO47', 'Conversion Rate'), n('SO48', 'Average Deal Size', { unit: '₹' }), n('SO49', 'Total Revenue Closed', { unit: '₹' }),
     ],
   },
+  {
+    id: 'aha_moments', key: 'aha_moments', title: 'Aha Moments',
+    metrics: [
+      n('SO59', 'Content Aha Moments', { hasTarget: true }),
+      n('SO60', 'Lead Gen Aha Moments', { hasTarget: true }),
+    ],
+  },
 ]
 
 // What the admin switches list, in the order they appear on the Sales entry page.
@@ -99,4 +106,5 @@ export const SALES_SECTION_TOGGLES: { id: SalesSectionId; label: string; note: s
   { id: 'enwil_meetings', label: 'Enwil Meetings', note: 'Enwil’s meetings by source; feeds the Company Total' },
   { id: 'tejas_meetings', label: 'Tejas Meetings', note: 'Tejas’s meetings by source; feeds the Company Total' },
   { id: 'meeting_tracker', label: 'Meeting Tracker (Company Total)', note: 'Filled automatically from Enwil + Tejas' },
+  { id: 'aha_moments', label: 'Aha Moments', note: 'Weekly Content & Lead Gen Aha Moments counts (default target 2/month)' },
 ]

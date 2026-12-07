@@ -94,6 +94,11 @@ export const TJ_VIDEO_METRICS: CompanyMetric[] = [
   { id: 'TJV03', name: 'Videos Scheduled', type: 'number' },
 ]
 
+export const TJ_AHA_METRICS: CompanyMetric[] = [
+  { id: 'TJA01', name: 'Content Aha Moments', type: 'number', hasTarget: true, hasNote: true },
+  { id: 'TJA02', name: 'Lead Gen Aha Moments', type: 'number', hasTarget: true, hasNote: true },
+]
+
 // --- MM COMPANY CONTENT ---
 
 export const MM_LINKEDIN_METRICS: CompanyMetric[] = [
@@ -163,4 +168,9 @@ export const MM_OTHER_METRICS: CompanyMetric[] = [
   { id: 'MMO01', name: 'Quora Engagement', type: 'number', hasTarget: true },
   { id: 'MMO05', name: 'Reddit Engagement', type: 'number', hasTarget: true },
   { id: 'MMO06', name: 'Medium Blogs Published', type: 'number' },
+]
+
+export const MM_AHA_METRICS: CompanyMetric[] = [
+  { id: 'MMH01', name: 'Content Aha Moments', type: 'number', hasTarget: true, hasNote: true },
+  { id: 'MMH02', name: 'Lead Gen Aha Moments', type: 'number', hasTarget: true, hasNote: true },
 ]

@@ -22,7 +22,8 @@ import {
   TrendingUp,
   Search,
   Trophy,
-  Video
+  Video,
+  Sparkles
 } from "lucide-react"
 import {
   MM_LINKEDIN_METRICS,
@@ -32,6 +33,7 @@ import {
   MM_OTHER_METRICS,
   MM_ADS_METRICS,
   MM_VIDEO_METRICS,
+  MM_AHA_METRICS,
   CompanyMetric
 } from "@/data/company_metrics"
 import { BackButton } from "@/components/ui/BackButton"
@@ -41,10 +43,9 @@ import { useAutoSave } from "@/hooks/useAutoSave"
 import { SaveIndicator } from "@/components/ui/SaveIndicator"
 import { formatWeekDate } from "@/utils/dateUtils"
 import { fetchMMLifetimeHighs, type MMLifetimeHighs } from "@/utils/mmHighScores"
-import { AhaMomentsSection } from "@/components/dashboard/AhaMomentsSection"
 
 export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
-  const { user, isAdmin } = useAuth()
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('linkedin')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -88,7 +89,8 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
     quora: {},
     reddit: {},
     ads: {},
-    video_pipeline: {}
+    video_pipeline: {},
+    aha_moments: {}
   })
   const fetchRequestRef = React.useRef(0)
 
@@ -128,7 +130,8 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
           quora: row.quora || {},
           reddit: row.reddit || {},
           ads: row.ads || {},
-          video_pipeline: row.video_pipeline || {}
+          video_pipeline: row.video_pipeline || {},
+          aha_moments: row.aha_moments || {}
         })
       } else {
         setFormData({
@@ -138,7 +141,8 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
           quora: {},
           reddit: {},
           ads: {},
-          video_pipeline: {}
+          video_pipeline: {},
+          aha_moments: {}
         })
       }
     } catch (error: any) {
@@ -285,7 +289,7 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
       </header>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-6 max-w-4xl">
+        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-7 max-w-5xl">
           <TabsTrigger value="linkedin" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Linkedin className="w-4 h-4" /> LinkedIn
           </TabsTrigger>
@@ -303,6 +307,9 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
           </TabsTrigger>
           <TabsTrigger value="video" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Video className="w-4 h-4" /> Video Pipeline
+          </TabsTrigger>
+          <TabsTrigger value="aha" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
+            <Sparkles className="w-4 h-4" /> Aha Moments
           </TabsTrigger>
         </TabsList>
 
@@ -398,15 +405,11 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
                     {MM_VIDEO_METRICS.map(m => renderMetricCard('video_pipeline', m))}
                 </div>
             </TabsContent>
-
-            {selectedWeek && (
-              <AhaMomentsSection
-                scope="mm"
-                title="MM Company — Aha Moments"
-                month={selectedWeek.slice(0, 7)}
-                isAdmin={isAdmin}
-              />
-            )}
+            <TabsContent value="aha" className="mt-0">
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {MM_AHA_METRICS.map(m => renderMetricCard('aha_moments', m))}
+                </div>
+            </TabsContent>
 
             <div className="flex justify-end gap-3 py-6 border-t">
               <div className="flex items-center">

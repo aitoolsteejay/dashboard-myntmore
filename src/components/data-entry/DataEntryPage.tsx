@@ -28,7 +28,6 @@ import { getWeekEnd, getWeekLabel, getWeekOptions, isLastWeekOfMonth } from "@/u
 import { readMetric, formatMetricValue } from "@/utils/dataUtils"
 import { detectAndUpdateHighScores } from '@/utils/highScores'
 import { formatWeekDate } from '@/utils/dateUtils'
-import { AhaMomentsSection } from '@/components/dashboard/AhaMomentsSection'
 import { syncAllCampaignTotals } from '@/utils/campaignSync'
 import { calcRateCapped, fmtRate, readMetricScalar } from '@/utils/readMetric'
 import { SaveIndicator } from '../ui/SaveIndicator'
@@ -2102,6 +2101,40 @@ export function DataEntryPage() {
     </div>
   )
 
+  const renderLeadgenAhaMoments = () => {
+    const ahaMetrics = filteredMetrics(effectiveMetrics.leadgen).filter(m => m.group === 'Aha Moments')
+    if (ahaMetrics.length === 0) return null
+    return (
+      <div className="mt-8 border-t pt-8">
+        <h2 className="text-xl font-black tracking-tight uppercase mb-4">Aha Moments</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {ahaMetrics.map(m => {
+            const data = formData[m.id] || {}
+            const score = highScores.find(s => s.metric_id === m.id)
+            const prev = (previousWeeklyData?.leadgen_metrics as Record<string, Record<string, unknown>>)?.[m.id]
+            return (
+              <MetricCard
+                key={m.id}
+                metric={m}
+                value={data.value}
+                target={data.target}
+                weeklyTarget={weeklyTargets[m.id]}
+                monthlyTarget={monthlyTargets[m.id]}
+                previousValue={readMetricScalar(prev) ?? undefined}
+                lifetimeHigh={score?.lifetime_high ?? undefined}
+                lifetimeHighWeek={formatWeekDate(score?.achieved_week ?? undefined)}
+                onChange={(v) => handleMetricChange(m.id, 'value', v)}
+                onNoteChange={(n) => handleMetricChange(m.id, 'note', n)}
+                note={data.note}
+                allValues={Object.entries(formData).reduce((acc, [k, v]: [string, any]) => ({ ...acc, [k]: v.value }), {})}
+              />
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   const renderLeadgenQualitative = () => (
     <div className="mt-8 border-t pt-8">
       <h2 className="text-xl font-black tracking-tight uppercase mb-4">Qualitative</h2>
@@ -2338,17 +2371,6 @@ export function DataEntryPage() {
             <TabsContent value="content" forceMount>
               {renderMetrics(effectiveMetrics.content.filter(m => m.group !== 'Qualitative'))}
               {renderContentQualitative()}
-              {selectedClientId && selectedWeek && (
-                <AhaMomentsSection
-                  scope="client"
-                  clientId={selectedClientId}
-                  title="Content — Aha Moments"
-                  month={selectedWeek.slice(0, 7)}
-                  isAdmin={isAdmin}
-                  contentEnabled={true}
-                  leadgenEnabled={false}
-                />
-              )}
             </TabsContent>
             <TabsContent value="leadgen" forceMount>
               <LeadGenCampaignEntry
@@ -2373,18 +2395,8 @@ export function DataEntryPage() {
                 registerCampaignSave={registerCampaignSave}
                 customLeadgenMetrics={effectiveMetrics.leadgen.filter(m => !LEADGEN_METRICS.some(std => std.id === m.id))}
               />
+              {renderLeadgenAhaMoments()}
               {renderLeadgenQualitative()}
-              {selectedClientId && selectedWeek && (
-                <AhaMomentsSection
-                  scope="client"
-                  clientId={selectedClientId}
-                  title="Lead Gen — Aha Moments"
-                  month={selectedWeek.slice(0, 7)}
-                  isAdmin={isAdmin}
-                  contentEnabled={false}
-                  leadgenEnabled={true}
-                />
-              )}
             </TabsContent>
 
           </>

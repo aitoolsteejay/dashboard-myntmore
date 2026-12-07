@@ -19,9 +19,10 @@ import {
   Mic,
   Video,
   Music2,
-  Trophy
+  Trophy,
+  Sparkles
 } from "lucide-react"
-import { CompanyMetric, TJ_TIKTOK_METRICS } from "@/data/company_metrics"
+import { CompanyMetric, TJ_TIKTOK_METRICS, TJ_AHA_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { BackButton } from "@/components/ui/BackButton"
 import { getWeekOptions, getWeekEnd, getWeekLabel } from "@/utils/weekUtils"
@@ -30,10 +31,9 @@ import { formatWeekDate } from "@/utils/dateUtils"
 import { useAutoSave } from "@/hooks/useAutoSave"
 import { SaveIndicator } from "@/components/ui/SaveIndicator"
 import { fetchTJLifetimeHighs, TJLifetimeHighs } from "@/utils/tjHighScores"
-import { AhaMomentsSection } from "@/components/dashboard/AhaMomentsSection"
 
 export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
-  const { user, isAdmin } = useAuth()
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('instagram')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -68,7 +68,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
     youtube: {},
     tiktok: {},
     newsletter_podcast: {},
-    video_pipeline: {}
+    video_pipeline: {},
+    aha_moments: {}
   })
   const fetchRequestRef = React.useRef(0)
 
@@ -135,7 +136,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
           youtube: row.youtube || {},
           tiktok: row.tiktok || {},
           newsletter_podcast: row.email_newsletter || {},
-          video_pipeline: row.video_pipeline || {}
+          video_pipeline: row.video_pipeline || {},
+          aha_moments: row.aha_moments || {}
         })
       } else {
         setFormData({
@@ -143,7 +145,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
           youtube: {},
           tiktok: {},
           newsletter_podcast: {},
-          video_pipeline: {}
+          video_pipeline: {},
+          aha_moments: {}
         })
       }
     } catch (error: any) {
@@ -191,6 +194,8 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
           ? { youtube: updated.youtube }
         : section === 'tiktok'
           ? { tiktok: updated.tiktok }
+        : section === 'aha_moments'
+          ? { aha_moments: updated.aha_moments }
           : section === 'newsletter_podcast'
             // Spread whatever keys are actually in formData instead of hand-listing
             // each TJP## id — the previous hardcoded list silently dropped any
@@ -274,6 +279,17 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
               </div>
             </div>
           )}
+          {metric.hasNote && (
+            <div className="space-y-1 pt-2 border-t border-border/30">
+              <Label className="text-[9px] uppercase font-bold opacity-50">Note (optional)</Label>
+              <Textarea
+                value={data.note || ''}
+                onChange={e => updateMetric(section, metric.id, 'note', e.target.value)}
+                placeholder="Add context..."
+                className="text-xs min-h-[60px]"
+              />
+            </div>
+          )}
           {lifetimeHigh && (
             <div className="flex items-center gap-1 text-[11px] text-gold font-bold pt-1 border-t border-border/30">
               <Trophy className="w-3 h-3" />
@@ -316,7 +332,7 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
       </header>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-5 max-w-3xl">
+        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-6 max-w-4xl">
           <TabsTrigger value="instagram" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Instagram className="w-4 h-4" /> Instagram
           </TabsTrigger>
@@ -331,6 +347,9 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
           </TabsTrigger>
           <TabsTrigger value="pipeline" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
             <Video className="w-4 h-4" /> Video Pipeline
+          </TabsTrigger>
+          <TabsTrigger value="aha" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black gap-2">
+            <Sparkles className="w-4 h-4" /> Aha Moments
           </TabsTrigger>
         </TabsList>
         
@@ -403,15 +422,11 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
                     {videoMetrics.map(m => renderMetricCard('video_pipeline', m))}
                 </div>
             </TabsContent>
-
-            {selectedWeek && (
-              <AhaMomentsSection
-                scope="tj"
-                title="TJ Personal Brand — Aha Moments"
-                month={selectedWeek.slice(0, 7)}
-                isAdmin={isAdmin}
-              />
-            )}
+            <TabsContent value="aha" className="mt-0">
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {TJ_AHA_METRICS.map(m => renderMetricCard('aha_moments', m))}
+                </div>
+            </TabsContent>
 
 <div className="flex justify-end gap-3 py-6 border-t">
               <div className="flex items-center">

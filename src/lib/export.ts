@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client"
 import writeExcelFile from 'write-excel-file/browser'
 import { CONTENT_METRICS, LEADGEN_METRICS } from "@/data/metrics"
 import {
-  TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_TIKTOK_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS,
-  MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_VIDEO_METRICS,
+  TJ_INSTAGRAM_METRICS, TJ_YOUTUBE_METRICS, TJ_TIKTOK_METRICS, TJ_PODCAST_METRICS, TJ_VIDEO_METRICS, TJ_AHA_METRICS,
+  MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_VIDEO_METRICS, MM_AHA_METRICS,
 } from "@/data/company_metrics"
 import { readNum, readText, readBool, readTotalPosts } from "@/utils/readMetric"
 import { buildWeekMetrics } from "@/utils/metricCalculations"
@@ -169,6 +169,7 @@ function buildTjSheet(rows: any[], customMetrics: any[] = []) {
       const tt = asRecord(row.tiktok)
       const em = asRecord(row.email_newsletter)
       const vid = asRecord(row.video_pipeline)
+      const aha = asRecord(row.aha_moments)
 
       const base: Record<string, unknown> = {
         'Week Start': row.week_start,
@@ -183,6 +184,7 @@ function buildTjSheet(rows: any[], customMetrics: any[] = []) {
       for (const m of customByChannel('email_newsletter')) base[`[Newsletter] ${m.name}`] = readField(em, m.metric_key)
       for (const m of TJ_VIDEO_METRICS)      base[`[Video] ${m.name}`]   = readField(vid, m.id)
       for (const m of customByChannel('video_pipeline'))  base[`[Video] ${m.name}`]      = readField(vid, m.metric_key)
+      for (const m of TJ_AHA_METRICS)        base[`[Aha] ${m.name}`]     = readField(aha, m.id)
       return base
     })
 }
@@ -197,6 +199,7 @@ function buildMmSheet(rows: any[]) {
       const qr  = asRecord(row.quora)
       const rd  = asRecord(row.reddit)
       const vp  = asRecord(row.video_pipeline)
+      const aha = asRecord(row.aha_moments)
 
       const base: Record<string, unknown> = {
         'Week Start': row.week_start,
@@ -230,6 +233,7 @@ function buildMmSheet(rows: any[]) {
         base[`${prefix} ${m.name}`] = readField(isQuora || isMedium ? qr : rd, m.id)
       }
       for (const m of MM_VIDEO_METRICS)      base[`[Video] ${m.name}`] = readField(vp, m.id)
+      for (const m of MM_AHA_METRICS)        base[`[Aha] ${m.name}`]   = readField(aha, m.id)
       return base
     })
 }
@@ -313,6 +317,8 @@ function buildSalesSheet(rows: any[]) {
     SO47: 'Meetings: Conversion Rate %',
     SO48: 'Meetings: Avg Deal Size (₹)',
     SO49: 'Meetings: Revenue Closed (₹)',
+    SO59: 'Aha Moments: Content Aha Moments',
+    SO60: 'Aha Moments: Lead Gen Aha Moments',
   }
 
   return rows
@@ -326,6 +332,7 @@ function buildSalesSheet(rows: any[]) {
         ...asRecord(row.enwil_meetings),
         ...asRecord(row.tejas_meetings),
         ...asRecord(row.meeting_tracker),
+        ...asRecord(row.aha_moments),
       }
 
       const base: Record<string, unknown> = {

@@ -62,6 +62,8 @@ export const CONTENT_METRICS: Metric[] = [
   { id: 'C42', name: 'LinkedIn Newsletter Issues Published', type: 'number', category: 'content', group: 'LinkedIn Newsletter', hasTarget: true, hasNote: false },
   { id: 'C43', name: 'LinkedIn Newsletter Views', type: 'number', category: 'content', group: 'LinkedIn Newsletter', hasTarget: false, hasNote: false },
   { id: 'C44', name: 'LinkedIn Newsletter Open Rate', type: 'percentage', category: 'content', group: 'LinkedIn Newsletter', hasTarget: false, hasNote: false, unit: '%' },
+  // Aha Moments
+  { id: 'C45', name: 'Content Aha Moments', type: 'number', category: 'content', group: 'Aha Moments', hasTarget: true, hasNote: true },
   // Qualitative
   { id: 'C24', name: "What's Working (Content)", type: 'textarea', category: 'content', group: 'Qualitative', hasTarget: false, hasNote: false },
   { id: 'C25', name: "What's Not Working (Content)", type: 'textarea', category: 'content', group: 'Qualitative', hasTarget: false, hasNote: false },
@@ -98,6 +100,8 @@ export const LEADGEN_METRICS: Metric[] = [
   { id: 'L25', name: 'Meetings Attended', type: 'number', category: 'leadgen', group: 'Pipeline & Conversion', hasTarget: false, hasNote: false },
   { id: 'L26', name: 'Meeting Show Up Rate', type: 'auto', category: 'leadgen', group: 'Pipeline & Conversion', autoFormula: 'L25/L24*100', dependsOn: ['L25','L24'], hasTarget: false, hasNote: false, unit: '%' },
   { id: 'L27', name: 'Leads Generated', type: 'number', category: 'leadgen', group: 'Pipeline & Conversion', hasTarget: true, hasNote: false },
+  // Aha Moments
+  { id: 'L31', name: 'Lead Gen Aha Moments', type: 'number', category: 'leadgen', group: 'Aha Moments', hasTarget: true, hasNote: true },
   // Qualitative
   { id: 'L28', name: "What's Working (Lead Gen)", type: 'textarea', category: 'leadgen', group: 'Qualitative', hasTarget: false, hasNote: false },
   { id: 'L29', name: "What's Not Working / Blockers", type: 'textarea', category: 'leadgen', group: 'Qualitative', hasTarget: false, hasNote: false },

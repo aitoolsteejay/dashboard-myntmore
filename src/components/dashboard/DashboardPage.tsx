@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, Music2, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff } from "lucide-react"
+import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, Music2, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff, Sparkles } from "lucide-react"
 // Removed lib/notifications import
 import { Gift, Cake, Calendar, Bell, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -21,18 +21,11 @@ import { orderMetricsByGroup } from "@/utils/metricOrder"
 import { MEETING_TRACKERS, COMPANY_TOTAL_SOURCE_IDS } from "@/data/meetingTrackers"
 import { useSalesSectionSettings } from "@/hooks/useSalesSectionSettings"
 import { customMetricToMetric } from "@/hooks/useEffectiveMetrics"
-import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS, TJ_TIKTOK_METRICS } from "@/data/company_metrics"
+import { MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_METRICS, MM_SEO_METRICS, MM_OTHER_METRICS, MM_ADS_METRICS, MM_VIDEO_METRICS, MM_AHA_METRICS, TJ_TIKTOK_METRICS, TJ_AHA_METRICS } from "@/data/company_metrics"
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { findTarget } from "@/utils/targets"
 import { getClientType, sortByClientType, CLIENT_TYPE_LABELS } from "@/utils/clientType"
 import { getStartingFollowers } from "@/utils/clientFollowers"
-import { AhaMomentsSection } from "./AhaMomentsSection"
-import {
-  filterAhaMomentsForSection,
-  getAhaMomentCategory,
-  getAhaMomentMonth,
-  getAhaMonthlyTarget,
-} from "@/utils/ahaMoments"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS, LOWER_IS_BETTER_METRIC_IDS } from "@/data/metricSemantics"
 import { applySalesRates } from "@/utils/salesRates"
 import { RATE_DEPENDENCIES, computeVolumeWeightedRate } from "@/utils/rateAggregation"
@@ -214,7 +207,6 @@ export function DashboardPage() {
   const [monthWeeklyData, setMonthWeeklyData] = useState<WeeklyDataSummary[]>([])
   const [targets, setTargets] = useState<MetricTarget[]>([])
   const [monthlyTargets, setMonthlyTargets] = useState<MetricTarget[]>([])
-  const [ahaMoments, setAhaMoments] = useState<any[]>([])
   const [highScores, setHighScores] = useState<HighScore[]>([])
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null)
   const [actionables, setActionables] = useState<Actionable[]>([])
@@ -257,26 +249,15 @@ export function DashboardPage() {
   const customMetricsFor = (clientId: string, category: 'content' | 'leadgen') =>
     (customMetricsByClient[clientId] ?? []).filter(m => m.category === category)
 
-  const handleAhaMomentCreated = (row: any) => setAhaMoments(prev => [row, ...prev])
-  const handleAhaMomentDeleted = (id: string) => setAhaMoments(prev => prev.filter(m => m.id !== id))
-  const refreshMonthlyTargets = async () => {
-    const { data, error } = await pagedSelect((a, b) =>
-      supabase.from('targets').select('*').lte('period', displayWeek.slice(0, 7)).eq('target_type', 'monthly').order('id').range(a, b)
-    )
-    if (!error && data) setMonthlyTargets(data)
-  }
-
-  const renderClientAhaSummary = (clientId: string, clientMonthlyTargetsList: any[]) => {
+  const renderClientAhaSummary = (clientId: string, clientMonthlyTargetsList: any[], mtdTotals?: Record<string, number>) => {
     const contentOn = isServiceEnabled(clientId, 'content')
     const leadgenOn = isServiceEnabled(clientId, 'leadgen')
     if (!contentOn && !leadgenOn) return null
     const monthKey = displayWeek.slice(0, 7)
-    const clientMoments = filterAhaMomentsForSection(ahaMoments, 'client', clientId)
-      .filter(m => getAhaMomentMonth(m) === monthKey)
-    const contentCount = clientMoments.filter(m => getAhaMomentCategory(m) === 'content').length
-    const leadgenCount = clientMoments.filter(m => getAhaMomentCategory(m) === 'leadgen').length
-    const contentTarget = getAhaMonthlyTarget(clientMonthlyTargetsList, 'client', 'content', monthKey)
-    const leadgenTarget = getAhaMonthlyTarget(clientMonthlyTargetsList, 'client', 'leadgen', monthKey)
+    const contentCount = Number(mtdTotals?.C45 ?? 0)
+    const leadgenCount = Number(mtdTotals?.L31 ?? 0)
+    const contentTarget = findTarget(clientMonthlyTargetsList, 'C45', monthKey) ?? 2
+    const leadgenTarget = findTarget(clientMonthlyTargetsList, 'L31', monthKey) ?? 2
     return (
       <p className="text-[10px] font-semibold text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
         <span>Aha (Mo):</span>
@@ -478,8 +459,8 @@ export function DashboardPage() {
   // front (rather than left in the Monthly Target Status column's hover
   // tooltip) — one glance shows progress and what's left, no hovering needed.
   const MONTHLY_GOAL_METRICS: Record<'content_metrics' | 'leadgen_metrics', string[]> = {
-    content_metrics: ['C01', 'C03', 'C09'],
-    leadgen_metrics: ['L10'],
+    content_metrics: ['C01', 'C03', 'C09', 'C45'],
+    leadgen_metrics: ['L10', 'L31'],
   }
 
   const MonthlyGoalCards = ({
@@ -998,7 +979,7 @@ export function DashboardPage() {
                         </p>
                       ) : null
                     })()}
-                    {renderClientAhaSummary(client.id, clientMonthlyTargets)}
+                    {renderClientAhaSummary(client.id, clientMonthlyTargets, cTotals)}
                   </div>
                   {renderFreezeButton(client.id)}
                 </div>
@@ -1092,21 +1073,6 @@ export function DashboardPage() {
                       ))}
                     </TableBody>
                   </Table>
-                  <div className="p-4 pt-0">
-                    <AhaMomentsSection
-                      scope="client"
-                      clientId={client.id}
-                      month={displayWeek.slice(0, 7)}
-                      monthlyTargets={clientMonthlyTargets}
-                      isAdmin={isAdmin}
-                      contentEnabled={isServiceEnabled(client.id, 'content')}
-                      leadgenEnabled={isServiceEnabled(client.id, 'leadgen')}
-                      moments={ahaMoments}
-                      onMomentCreated={handleAhaMomentCreated}
-                      onMomentDeleted={handleAhaMomentDeleted}
-                      onTargetUpdated={refreshMonthlyTargets}
-                    />
-                  </div>
                 </div>
               )}
             </Card>
@@ -1220,6 +1186,7 @@ export function DashboardPage() {
     tiktok: aggregateChannelRows(mtdTjRows, 'tiktok', TJ_TIKTOK_METRICS),
     newsletter: aggregateChannelRows(mtdTjRows, 'email_newsletter', effectiveTjMetrics.newsletter),
     video_pipeline: aggregateChannelRows(mtdTjRows, 'video_pipeline', effectiveTjMetrics.video),
+    aha_moments: aggregateChannelRows(mtdTjRows, 'aha_moments', TJ_AHA_METRICS),
   }
 
   const monthSalesAgg = {
@@ -1230,6 +1197,7 @@ export function DashboardPage() {
     enwil_meetings: aggregateSalesSection(mtdSalesRows, 'enwil_meetings'),
     tejas_meetings: aggregateSalesSection(mtdSalesRows, 'tejas_meetings'),
     meeting_tracker: aggregateSalesSection(mtdSalesRows, 'meeting_tracker'),
+    aha_moments: aggregateSalesSection(mtdSalesRows, 'aha_moments'),
   }
 
   // The split-vs-legacy impressions decision (withLinkedInImpressionTotals,
@@ -1275,6 +1243,7 @@ export function DashboardPage() {
     reddit: aggregateChannelRows(mtdMmRows, 'reddit', MM_OTHER_METRICS),
     ads: aggregateChannelRows(mtdMmRows, 'ads', MM_ADS_METRICS),
     video_pipeline: aggregateChannelRows(mtdMmRows, 'video_pipeline', MM_VIDEO_METRICS),
+    aha_moments: aggregateChannelRows(mtdMmRows, 'aha_moments', MM_AHA_METRICS),
   }
 
   // Free-text notes shown under a metric's name (e.g. the city names for
@@ -1603,7 +1572,6 @@ export function DashboardPage() {
         supabase.from('mm_weekly_data').select('*').gte('week_start', weekStart.slice(0, 7) + '-01').lte('week_start', monthEnd),
         supabase.from('client_settings').select('client_id, active_content_metrics, active_leadgen_metrics, content_enabled, leadgen_enabled'),
         supabase.from('custom_metrics').select('*').eq('archived', false).order('sort_order', { ascending: true }),
-        supabase.from('aha_moments').select('*').order('created_at', { ascending: false }),
       ])
       const dashboardError = dashboardResults.find(result => result.error)?.error
       if (dashboardError) throw dashboardError
@@ -1632,7 +1600,6 @@ export function DashboardPage() {
         { data: monthMmRes },
         { data: clientSettingsRes },
         { data: customMetricsRes },
-        { data: ahaMomentsRes },
       ] = dashboardResults
 
       if (requestId !== dashboardRequestRef.current) return
@@ -1652,7 +1619,6 @@ export function DashboardPage() {
       setActionables(actionablesData || [])
       setTargets(targetsData || [])
       setMonthlyTargets(monthlyTargetsData || [])
-      setAhaMoments(ahaMomentsRes || [])
       setHighScores(highScoresData || [])
       setProcessesData(pData || [])
       setProcessesUpdates(pUpdates || [])
@@ -2068,7 +2034,7 @@ export function DashboardPage() {
                         {SALES_SECTIONS.filter(section => isSalesSectionEnabled(section.id)).map(section => renderCompanyBlock({
                           key: section.title,
                           title: section.title,
-                          icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : Send,
+                          icon: section.key === 'meeting_tracker' || section.key === 'enwil_meetings' || section.key === 'tejas_meetings' ? Handshake : section.key === 'cold_email' ? Mail : section.key === 'aha_moments' ? Sparkles : Send,
                           metrics: section.metrics,
                           current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
                           prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
@@ -2084,17 +2050,6 @@ export function DashboardPage() {
                         </Button>
                       </Card>
                     )}
-                    <AhaMomentsSection
-                      scope="sales"
-                      title="Sales & Outreach — Aha Moments"
-                      month={displayWeek.slice(0, 7)}
-                      monthlyTargets={tjMonthlyTargets}
-                      isAdmin={isAdmin}
-                      moments={ahaMoments}
-                      onMomentCreated={handleAhaMomentCreated}
-                      onMomentDeleted={handleAhaMomentDeleted}
-                      onTargetUpdated={refreshMonthlyTargets}
-                    />
                   </>
                 )}
               </div>
@@ -2197,7 +2152,7 @@ export function DashboardPage() {
                                     </p>
                                   ) : null
                                 })()}
-                                {renderClientAhaSummary(client.id, clientMonthlyTargets)}
+                                {renderClientAhaSummary(client.id, clientMonthlyTargets, clientMtdTotals)}
                               </div>
                               {renderFreezeButton(client.id)}
                             </div>
@@ -2432,21 +2387,6 @@ export function DashboardPage() {
                                   </div>}
                                   </div>
 
-                                  {/* Aha Moments */}
-                                  <AhaMomentsSection
-                                    scope="client"
-                                    clientId={client.id}
-                                    month={displayWeek.slice(0, 7)}
-                                    monthlyTargets={clientMonthlyTargets}
-                                    isAdmin={isAdmin}
-                                    contentEnabled={isServiceEnabled(client.id, 'content')}
-                                    leadgenEnabled={isServiceEnabled(client.id, 'leadgen')}
-                                    moments={ahaMoments}
-                                    onMomentCreated={handleAhaMomentCreated}
-                                    onMomentDeleted={handleAhaMomentDeleted}
-                                    onTargetUpdated={refreshMonthlyTargets}
-                                  />
-
                                   {/* Weekly Summary Footer */}
                                   {(() => {
                                     const weekBuilt = buildWeekMetrics(currentData) as Record<string, any> | null
@@ -2512,6 +2452,7 @@ export function DashboardPage() {
                           { title: 'TikTok', icon: Music2, metrics: TJ_TIKTOK_METRICS, current: isMonthlyView ? monthTjAgg.tiktok : tjData?.tiktok, prev: isMonthlyView ? null : tjPrev?.tiktok, mtd: monthTjAgg.tiktok, targetSource: tjData?.tiktok },
                           { title: 'Newsletter', icon: Mail, metrics: effectiveTjMetrics.newsletter, current: isMonthlyView ? monthTjAgg.newsletter : tjData?.email_newsletter, prev: isMonthlyView ? null : tjPrev?.email_newsletter, mtd: monthTjAgg.newsletter },
                           { title: 'Video Pipeline', icon: Mic, metrics: effectiveTjMetrics.video, current: isMonthlyView ? monthTjAgg.video_pipeline : tjData?.video_pipeline, prev: isMonthlyView ? null : tjPrev?.video_pipeline, mtd: monthTjAgg.video_pipeline },
+                          { title: 'Aha Moments', icon: Sparkles, metrics: TJ_AHA_METRICS, current: isMonthlyView ? monthTjAgg.aha_moments : (tjData as any)?.aha_moments, prev: isMonthlyView ? null : (tjPrev as any)?.aha_moments, mtd: monthTjAgg.aha_moments },
                         ].map(channel => renderCompanyBlock({
                           key: `tj:${channel.title}`,
                           title: channel.title,
@@ -2532,17 +2473,6 @@ export function DashboardPage() {
                         </Button>
                       </Card>
                     )}
-                    <AhaMomentsSection
-                      scope="tj"
-                      title="TJ Personal Brand — Aha Moments"
-                      month={displayWeek.slice(0, 7)}
-                      monthlyTargets={tjMonthlyTargets}
-                      isAdmin={isAdmin}
-                      moments={ahaMoments}
-                      onMomentCreated={handleAhaMomentCreated}
-                      onMomentDeleted={handleAhaMomentDeleted}
-                      onTargetUpdated={refreshMonthlyTargets}
-                    />
                   </>
                 )}
               </div>
@@ -2562,6 +2492,7 @@ export function DashboardPage() {
                           { title: 'Other Channels', icon: MessageSquare, metrics: MM_OTHER_METRICS, raw: { ...asDashboardRecord(mmData?.quora), ...asDashboardRecord(mmData?.reddit) }, rawPrev: { ...asDashboardRecord(prevMmData?.quora), ...asDashboardRecord(prevMmData?.reddit) }, mtd: { ...monthMmAgg.quora, ...monthMmAgg.reddit } },
                           { title: 'Ads Performance', icon: TrendingUp, metrics: MM_ADS_METRICS, raw: asDashboardRecord((mmData as any)?.ads), rawPrev: asDashboardRecord((prevMmData as any)?.ads), mtd: monthMmAgg.ads },
                           { title: 'Video Pipeline', icon: Mic, metrics: MM_VIDEO_METRICS, raw: asDashboardRecord((mmData as any)?.video_pipeline), rawPrev: asDashboardRecord((prevMmData as any)?.video_pipeline), mtd: monthMmAgg.video_pipeline },
+                          { title: 'Aha Moments', icon: Sparkles, metrics: MM_AHA_METRICS, raw: asDashboardRecord((mmData as any)?.aha_moments), rawPrev: asDashboardRecord((prevMmData as any)?.aha_moments), mtd: monthMmAgg.aha_moments },
                         ].map(ch => renderCompanyBlock({
                           key: ch.title,
                           title: ch.title,
@@ -2588,17 +2519,6 @@ export function DashboardPage() {
                         </Button>
                       </Card>
                     )}
-                    <AhaMomentsSection
-                      scope="mm"
-                      title="MM Company — Aha Moments"
-                      month={displayWeek.slice(0, 7)}
-                      monthlyTargets={tjMonthlyTargets}
-                      isAdmin={isAdmin}
-                      moments={ahaMoments}
-                      onMomentCreated={handleAhaMomentCreated}
-                      onMomentDeleted={handleAhaMomentDeleted}
-                      onTargetUpdated={refreshMonthlyTargets}
-                    />
                   </>
                 )}
               </div>
