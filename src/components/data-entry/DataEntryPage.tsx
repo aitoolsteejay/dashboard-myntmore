@@ -28,6 +28,7 @@ import { getWeekEnd, getWeekLabel, getWeekOptions, isLastWeekOfMonth } from "@/u
 import { readMetric, formatMetricValue } from "@/utils/dataUtils"
 import { detectAndUpdateHighScores } from '@/utils/highScores'
 import { formatWeekDate } from '@/utils/dateUtils'
+import { AhaMomentsSection } from '@/components/dashboard/AhaMomentsSection'
 import { syncAllCampaignTotals } from '@/utils/campaignSync'
 import { calcRateCapped, fmtRate, readMetricScalar } from '@/utils/readMetric'
 import { SaveIndicator } from '../ui/SaveIndicator'
@@ -2337,6 +2338,17 @@ export function DataEntryPage() {
             <TabsContent value="content" forceMount>
               {renderMetrics(effectiveMetrics.content.filter(m => m.group !== 'Qualitative'))}
               {renderContentQualitative()}
+              {selectedClientId && selectedWeek && (
+                <AhaMomentsSection
+                  scope="client"
+                  clientId={selectedClientId}
+                  title="Content — Aha Moments"
+                  month={selectedWeek.slice(0, 7)}
+                  isAdmin={isAdmin}
+                  contentEnabled={true}
+                  leadgenEnabled={false}
+                />
+              )}
             </TabsContent>
             <TabsContent value="leadgen" forceMount>
               <LeadGenCampaignEntry
@@ -2362,6 +2374,17 @@ export function DataEntryPage() {
                 customLeadgenMetrics={effectiveMetrics.leadgen.filter(m => !LEADGEN_METRICS.some(std => std.id === m.id))}
               />
               {renderLeadgenQualitative()}
+              {selectedClientId && selectedWeek && (
+                <AhaMomentsSection
+                  scope="client"
+                  clientId={selectedClientId}
+                  title="Lead Gen — Aha Moments"
+                  month={selectedWeek.slice(0, 7)}
+                  isAdmin={isAdmin}
+                  contentEnabled={false}
+                  leadgenEnabled={true}
+                />
+              )}
             </TabsContent>
 
           </>

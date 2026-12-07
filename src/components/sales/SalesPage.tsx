@@ -43,11 +43,12 @@ import { readSalesNum } from "@/utils/readMetric"
 import { useAutoSave } from "@/hooks/useAutoSave"
 import { SaveIndicator } from "@/components/ui/SaveIndicator"
 import type { HotLead, SalesWeeklyData } from '@/types'
+import { AhaMomentsSection } from '@/components/dashboard/AhaMomentsSection'
 
 const GOLD = '#FFC947'
 
 export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [activeTab, setActiveTab] = useState('weekly-data')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -721,6 +722,15 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                 </AccordionItem>
                 )}
               </Accordion>
+
+              {selectedWeek && (
+                <AhaMomentsSection
+                  scope="sales"
+                  title="Sales & Outreach — Aha Moments"
+                  month={selectedWeek.slice(0, 7)}
+                  isAdmin={isAdmin}
+                />
+              )}
 
               <div className="flex justify-end pt-4 mb-10">
                 <SaveIndicator status={saveStatus} lastSaved={lastSaved} onRetry={retrySave} />

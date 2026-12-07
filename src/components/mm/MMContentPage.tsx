@@ -41,9 +41,10 @@ import { useAutoSave } from "@/hooks/useAutoSave"
 import { SaveIndicator } from "@/components/ui/SaveIndicator"
 import { formatWeekDate } from "@/utils/dateUtils"
 import { fetchMMLifetimeHighs, type MMLifetimeHighs } from "@/utils/mmHighScores"
+import { AhaMomentsSection } from "@/components/dashboard/AhaMomentsSection"
 
 export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [activeTab, setActiveTab] = useState('linkedin')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -397,6 +398,15 @@ export function MMContentPage({ embedded }: { embedded?: boolean } = {}) {
                     {MM_VIDEO_METRICS.map(m => renderMetricCard('video_pipeline', m))}
                 </div>
             </TabsContent>
+
+            {selectedWeek && (
+              <AhaMomentsSection
+                scope="mm"
+                title="MM Company — Aha Moments"
+                month={selectedWeek.slice(0, 7)}
+                isAdmin={isAdmin}
+              />
+            )}
 
             <div className="flex justify-end gap-3 py-6 border-t">
               <div className="flex items-center">

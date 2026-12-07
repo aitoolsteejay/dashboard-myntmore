@@ -32,7 +32,7 @@ interface AhaMomentsSectionProps {
   clientId?: string
   title?: string
   month: string
-  monthlyTargets: any[]
+  monthlyTargets?: any[]
   isAdmin?: boolean
   contentEnabled?: boolean
   leadgenEnabled?: boolean
@@ -48,7 +48,7 @@ export function AhaMomentsSection({
   clientId,
   title = 'Aha Moments',
   month,
-  monthlyTargets,
+  monthlyTargets: externalMonthlyTargets,
   isAdmin = false,
   contentEnabled = true,
   leadgenEnabled = true,
@@ -59,6 +59,8 @@ export function AhaMomentsSection({
   className,
 }: AhaMomentsSectionProps) {
   const [localMoments, setLocalMoments] = useState<any[]>([])
+  const [localMonthlyTargets, setLocalMonthlyTargets] = useState<any[]>([])
+  const monthlyTargets = externalMonthlyTargets ?? localMonthlyTargets
   const [showForm, setShowForm] = useState(false)
   const [formTitle, setFormTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -92,7 +94,29 @@ export function AhaMomentsSection({
   useEffect(() => {
     setLocalTargetOverrides({})
     setEditingTargetCat(null)
-  }, [month, monthlyTargets])
+  }, [month, externalMonthlyTargets])
+
+  // Fetch monthly targets independently when parent didn't pass them
+  useEffect(() => {
+    if (externalMonthlyTargets !== undefined || !month) return
+    let query = supabase
+      .from('targets')
+      .select('*')
+      .eq('target_type', 'monthly')
+      .lte('period', month)
+    if (scope === 'client' && clientId) {
+      query = query.eq('client_id', clientId)
+    } else {
+      query = query.is('client_id', null)
+    }
+    query.then(({ data, error }) => {
+      if (error) {
+        console.error('Failed to load aha moment targets:', error)
+        return
+      }
+      setLocalMonthlyTargets(data || [])
+    })
+  }, [externalMonthlyTargets, scope, clientId, month])
 
   // Fetch independently only if parent didn't pass bulk-loaded moments
   useEffect(() => {

@@ -30,9 +30,10 @@ import { formatWeekDate } from "@/utils/dateUtils"
 import { useAutoSave } from "@/hooks/useAutoSave"
 import { SaveIndicator } from "@/components/ui/SaveIndicator"
 import { fetchTJLifetimeHighs, TJLifetimeHighs } from "@/utils/tjHighScores"
+import { AhaMomentsSection } from "@/components/dashboard/AhaMomentsSection"
 
 export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [activeTab, setActiveTab] = useState('instagram')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -402,6 +403,15 @@ export function TJPersonalBrandPage({ embedded }: { embedded?: boolean } = {}) {
                     {videoMetrics.map(m => renderMetricCard('video_pipeline', m))}
                 </div>
             </TabsContent>
+
+            {selectedWeek && (
+              <AhaMomentsSection
+                scope="tj"
+                title="TJ Personal Brand — Aha Moments"
+                month={selectedWeek.slice(0, 7)}
+                isAdmin={isAdmin}
+              />
+            )}
 
 <div className="flex justify-end gap-3 py-6 border-t">
               <div className="flex items-center">
