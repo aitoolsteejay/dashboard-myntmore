@@ -40,7 +40,7 @@ export function ExportPage() {
   const [upToDate, setUpToDate] = useState(today)
   const [fromDate, setFromDate] = useState('')          // empty = all time
   const [clientFilter, setClientFilter] = useState('all')
-  const [clients, setClients] = useState<{ id: string; name: string }[]>([])
+  const [clients, setClients] = useState<{ id: string; name: string; status: string | null }[]>([])
   const [loadingExport, setLoadingExport] = useState(false)
 
   // ── Weekly text summary state ──────────────────────────────────
@@ -54,8 +54,7 @@ export function ExportPage() {
   useEffect(() => {
     supabase
       .from('clients')
-      .select('id, name')
-      .eq('status', 'active')
+      .select('id, name, status')
       .order('name')
       .then(({ data }) => setClients(sortAlphabetically(data ?? [], client => client.name)))
   }, [])
@@ -183,7 +182,9 @@ export function ExportPage() {
                   <SelectContent>
                     <SelectItem value="all" className="font-bold">All Clients</SelectItem>
                     {clients.map(c => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}{c.status && c.status !== 'active' ? ' (Inactive)' : ''}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

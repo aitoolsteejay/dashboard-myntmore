@@ -1604,8 +1604,10 @@ export function DashboardPage() {
 
       if (requestId !== dashboardRequestRef.current) return
 
-      setClients(sortByClientType(sortAlphabetically(clientsData || [], client => client.name)))
-      setAlerts(alertsData || [])
+      const activeClientsList = sortByClientType(sortAlphabetically(clientsData || [], client => client.name))
+      const activeClientIds = new Set(activeClientsList.map((c: any) => c.id))
+      setClients(activeClientsList)
+      setAlerts((alertsData || []).filter((a: any) => !a.client_id || activeClientIds.has(a.client_id)))
       setWeeklyData(weeklyDataRes || [])
       setPrevWeeklyData(prevWeeklyDataRes || [])
       setMonthWeeklyData(monthWeeksRes || [])
@@ -1616,7 +1618,7 @@ export function DashboardPage() {
       setMmData(mmDataRes)
       setPrevMmData(prevMmDataRes)
       setProfiles(sortAlphabetically(profilesData || [], profile => profile.full_name))
-      setActionables(actionablesData || [])
+      setActionables((actionablesData || []).filter((a: any) => !a.client_id || activeClientIds.has(a.client_id)))
       setTargets(targetsData || [])
       setMonthlyTargets(monthlyTargetsData || [])
       setHighScores(highScoresData || [])

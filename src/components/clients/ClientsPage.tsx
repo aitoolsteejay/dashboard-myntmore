@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getClientType, CLIENT_TYPE_LABELS, type ClientType } from "@/utils/clientType"
 import { getStartingFollowers } from "@/utils/clientFollowers"
 import { Switch } from "@/components/ui/switch"
-import { Plus, Search, Edit2, Archive, RotateCcw, User, UserCheck } from "lucide-react"
+import { Plus, Search, Edit2, PauseCircle, RotateCcw, User, UserCheck } from "lucide-react"
 import { toast } from "sonner"
 import { CONTENT_METRICS, LEADGEN_METRICS } from "@/data/metrics"
 import { cn } from "@/lib/utils"
@@ -233,15 +233,21 @@ export function ClientsPage() {
     }
   }
 
-  const handleArchive = async (client: any) => {
-    const newStatus = client.status === 'archived' ? 'active' : 'archived'
+  const isInactiveClient = (client: any) => client?.status === 'archived' || client?.status === 'inactive'
+
+  const handleToggleInactive = async (client: any) => {
+    const newStatus = isInactiveClient(client) ? 'active' : 'archived'
     try {
       const { error } = await supabase
         .from('clients')
         .update({ status: newStatus })
         .eq('id', client.id)
       if (error) throw error
-      toast.success(newStatus === 'archived' ? "Client archived" : "Client restored")
+      toast.success(
+        newStatus === 'archived'
+          ? `${client.name} set to Inactive (hidden from Dashboard, all data kept)`
+          : `${client.name} activated (now shown on Dashboard)`
+      )
       fetchData()
     } catch (error: any) {
       toast.error(error.message)
@@ -249,7 +255,9 @@ export function ClientsPage() {
   }
 
   const filteredClients = clients.filter(c => {
-    const matchesFilter = filter === 'all' || c.status === filter
+    const matchesFilter =
+      filter === 'all' ||
+      (filter === 'inactive' ? isInactiveClient(c) : c.status === filter)
     const matchesSearch = c.name.toLowerCase().includes(search.toLowerCase()) || 
                           (c.company && c.company.toLowerCase().includes(search.toLowerCase()))
     return matchesFilter && matchesSearch
@@ -258,7 +266,7 @@ export function ClientsPage() {
   const counts = {
     all: clients.length,
     active: clients.filter(c => c.status === 'active').length,
-    archived: clients.filter(c => c.status === 'archived').length
+    inactive: clients.filter(isInactiveClient).length
   }
 
   return (
@@ -284,8 +292,8 @@ export function ClientsPage() {
             <TabsTrigger value="active" className="gap-2">
               Active <Badge variant="secondary" className="text-[10px] px-1 h-4">{counts.active}</Badge>
             </TabsTrigger>
-            <TabsTrigger value="archived" className="gap-2">
-              Archived <Badge variant="secondary" className="text-[10px] px-1 h-4">{counts.archived}</Badge>
+            <TabsTrigger value="inactive" className="gap-2">
+              Inactive <Badge variant="secondary" className="text-[10px] px-1 h-4">{counts.inactive}</Badge>
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -329,7 +337,7 @@ export function ClientsPage() {
                   })()}
                 </div>
                 <Badge variant={client.status === 'active' ? 'default' : 'secondary'} className={client.status === 'active' ? 'bg-status-on' : ''}>
-                  {client.status}
+                  {isInactiveClient(client) ? 'inactive' : client.status}
                 </Badge>
               </div>
 
@@ -377,18 +385,37 @@ export function ClientsPage() {
                     <Button 
                       variant="outline" 
                       size="icon" 
-                      className="h-8 w-8"
+                      className="h-8 w-8 shrink-0"
+                      title="Edit client"
                       onClick={() => handleOpenModal(client)}
                     >
                       <Edit2 className="w-3 h-3" />
                     </Button>
                     <Button 
                       variant="outline" 
-                      size="icon" 
-                      className="h-8 w-8 text-destructive hover:text-destructive"
-                      onClick={() => handleArchive(client)}
+                      size="sm"
+                      className={cn(
+                        "h-8 text-xs font-bold gap-1 shrink-0",
+                        isInactiveClient(client)
+                          ? "text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+                          : "text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800"
+                      )}
+                      title={isInactiveClient(client)
+                        ? "Activate client so they appear on the Dashboard"
+                        : "Set client inactive (hidden from Dashboard, all historical data kept)"}
+                      onClick={() => handleToggleInactive(client)}
                     >
-                      {client.status === 'archived' ? <RotateCcw className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
+                      {isInactiveClient(client) ? (
+                        <>
+                          <RotateCcw className="w-3 h-3" />
+                          Activate
+                        </>
+                      ) : (
+                        <>
+                          <PauseCircle className="w-3 h-3" />
+                          Inactive
+                        </>
+                      )}
                     </Button>
                   </>
                 )}
@@ -468,8 +495,11 @@ export function ClientsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="status">Active Status</Label>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="status">Active (Show on Dashboard)</Label>
+                <p className="text-[11px] text-muted-foreground">Turn off to mark inactive — keeps all historical data intact.</p>
+              </div>
               <Switch 
                 id="status" 
                 checked={status === 'active'} 

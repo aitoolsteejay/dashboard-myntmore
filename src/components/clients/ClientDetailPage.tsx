@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { CONTENT_METRICS, LEADGEN_METRICS, Metric } from "@/data/metrics"
 import { fetchEffectiveMetrics } from "@/hooks/useEffectiveMetrics"
 import { toast } from "sonner"
-import { Trophy, History, LayoutDashboard, Settings as SettingsIcon, MessageSquare, AlertCircle, Pin, Trash2 } from "lucide-react"
+import { Trophy, History, LayoutDashboard, Settings as SettingsIcon, MessageSquare, AlertCircle, Pin, Trash2, PauseCircle, RotateCcw } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { formatMetricDisplay } from "@/utils/metricCalculations"
@@ -162,10 +162,31 @@ export function ClientDetailPage() {
 
   const latestWeek = weeklyData[0] || {}
 
+  const isInactive = client.status === 'archived' || client.status === 'inactive'
+
+  const handleToggleInactive = async () => {
+    const newStatus = isInactive ? 'active' : 'archived'
+    try {
+      const { error } = await supabase
+        .from('clients')
+        .update({ status: newStatus })
+        .eq('id', client.id)
+      if (error) throw error
+      setClient({ ...client, status: newStatus })
+      toast.success(
+        newStatus === 'archived'
+          ? `${client.name} set to Inactive (hidden from Dashboard, all data kept)`
+          : `${client.name} activated (now shown on Dashboard)`
+      )
+    } catch (error: any) {
+      toast.error(error.message)
+    }
+  }
+
   return (
     <div className="p-6 space-y-6">
       <BackButton to="/clients" label="Back to Clients" />
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start gap-4">
 
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{client.name}</h1>
@@ -179,7 +200,39 @@ export function ClientDetailPage() {
             ) : null
           })()}
         </div>
-        <Badge variant={client.status === 'active' ? 'default' : 'secondary'}>{client.status}</Badge>
+        <div className="flex items-center gap-2 shrink-0">
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "font-bold gap-1.5",
+                isInactive
+                  ? "text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+                  : "text-amber-700 border-amber-200 hover:bg-amber-50 hover:text-amber-800"
+              )}
+              title={isInactive
+                ? "Activate client so they appear on the Dashboard"
+                : "Set client inactive (hidden from Dashboard, all historical data kept)"}
+              onClick={handleToggleInactive}
+            >
+              {isInactive ? (
+                <>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Activate Client
+                </>
+              ) : (
+                <>
+                  <PauseCircle className="w-3.5 h-3.5" />
+                  Set Inactive
+                </>
+              )}
+            </Button>
+          )}
+          <Badge variant={client.status === 'active' ? 'default' : 'secondary'}>
+            {isInactive ? 'inactive' : client.status}
+          </Badge>
+        </div>
       </div>
 
       <Tabs defaultValue="overview" className="w-full">
