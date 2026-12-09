@@ -68,13 +68,6 @@ export const SALES_SECTIONS: SalesSection[] = [
       p('SO54', 'Positive Reply Rate'), n('SO55', 'Replied with OOO', { hasTarget: true }),
     ],
   },
-  ...MEETING_TRACKERS.map(cfg => ({
-    id: cfg.key,
-    key: cfg.key,
-    title: cfg.title,
-    metrics: meetingTrackerFields(cfg).map(f =>
-      f.kind === 'rate' ? p(f.id, f.label) : n(f.id, f.label, f.unit ? { unit: f.unit } : {})),
-  })),
   {
     // Whole-company totals, filled automatically from the Enwil and Tejas trackers (see meetingTrackers.ts).
     id: 'meeting_tracker', key: 'meeting_tracker', title: 'Meeting Tracker (Company Total)',
@@ -87,6 +80,13 @@ export const SALES_SECTIONS: SalesSection[] = [
       p('SO47', 'Conversion Rate'), n('SO48', 'Average Deal Size', { unit: '₹' }), n('SO49', 'Total Revenue Closed', { unit: '₹' }),
     ],
   },
+  ...MEETING_TRACKERS.map(cfg => ({
+    id: cfg.key,
+    key: cfg.key,
+    title: cfg.title,
+    metrics: meetingTrackerFields(cfg).map(f =>
+      f.kind === 'rate' ? p(f.id, f.label) : n(f.id, f.label, f.unit ? { unit: f.unit } : {})),
+  })),
   {
     id: 'aha_moments', key: 'aha_moments', title: 'Aha Moments',
     metrics: [
@@ -103,8 +103,8 @@ export const SALES_SECTION_TOGGLES: { id: SalesSectionId; label: string; note: s
   { id: 'shirin_outreach', label: 'Shirin Outreach (InMail + LinkedIn)', note: 'Shirin’s InMail and connection-request outreach' },
   { id: 'cold_email_waalaxy', label: 'Cold Email — Waalaxy (Myntmore Internal)', note: 'Emails sent, opened and replied via Waalaxy' },
   { id: 'cold_emailing', label: 'Cold Emailing', note: 'Weekly cold-email counts (the only section with targets)' },
+  { id: 'meeting_tracker', label: 'Meeting Tracker (Company Total)', note: 'Filled automatically from Enwil + Tejas' },
   { id: 'enwil_meetings', label: 'Enwil Meetings', note: 'Enwil’s meetings by source; feeds the Company Total' },
   { id: 'tejas_meetings', label: 'Tejas Meetings', note: 'Tejas’s meetings by source; feeds the Company Total' },
-  { id: 'meeting_tracker', label: 'Meeting Tracker (Company Total)', note: 'Filled automatically from Enwil + Tejas' },
   { id: 'aha_moments', label: 'Aha Moments', note: 'Weekly Content & Lead Gen Aha Moments counts (default target 2/month)' },
 ]

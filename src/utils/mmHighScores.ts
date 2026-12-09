@@ -41,7 +41,9 @@ export async function fetchMMLifetimeHighs(): Promise<MMLifetimeHighs> {
     }
     const inNetwork = read('MML10')
     const outOfNetwork = read('MML11')
-    const total = inNetwork !== null || outOfNetwork !== null ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : read('MML02')
+    const directTotal = read('MML02')
+    const hasSplit = (inNetwork ?? 0) > 0 || (outOfNetwork ?? 0) > 0 || ((inNetwork !== null || outOfNetwork !== null) && directTotal === null)
+    const total = hasSplit ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : directTotal
     const posts = read('MML01')
     const average = posts && posts > 0 && total !== null ? Math.round((total / posts) * 100) / 100 : null
     const patched: Record<string, unknown> = { ...linkedin }

@@ -576,8 +576,8 @@ export function DashboardPage() {
           {stickyHeader ? '📌 Unfreeze' : '📌 Freeze'}
         </button>
       </div>
-      <Table wrapperClassName={stickyHeader ? "max-h-[70vh]" : undefined}>
-        <TableHeader className={`bg-muted/30${stickyHeader ? ' sticky top-0 z-10' : ''}`}>
+      <Table wrapperClassName={stickyHeader ? "max-h-[70vh] relative" : undefined}>
+        <TableHeader className={stickyHeader ? 'sticky top-0 z-20 bg-muted shadow-[0_1px_0_0_hsl(var(--border))] [&_tr]:bg-muted [&_tr]:hover:bg-muted [&_th]:bg-muted' : 'bg-muted/30'}>
           <TableRow>
             <TableHead className="text-[10px] font-black uppercase">Metric Name</TableHead>
             <TableHead className="text-[10px] font-black uppercase text-center">Current Week</TableHead>
@@ -1222,8 +1222,9 @@ export function DashboardPage() {
       }
       const inNetwork = tjVal(ch, 'MML10')
       const outOfNetwork = tjVal(ch, 'MML11')
-      const hasSplit = inNetwork !== null || outOfNetwork !== null
-      const weekTotal = hasSplit ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : (tjVal(ch, 'MML02') ?? 0)
+      const directTotal = tjVal(ch, 'MML02')
+      const hasSplit = (inNetwork ?? 0) > 0 || (outOfNetwork ?? 0) > 0 || ((inNetwork !== null || outOfNetwork !== null) && directTotal === null)
+      const weekTotal = hasSplit ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : (directTotal ?? 0)
       out.MML02 = (out.MML02 ?? 0) + weekTotal
       if (inNetwork !== null) out.MML10 = (out.MML10 ?? 0) + inNetwork
       if (outOfNetwork !== null) out.MML11 = (out.MML11 ?? 0) + outOfNetwork
@@ -1274,8 +1275,9 @@ export function DashboardPage() {
     if (!data) return data
     const inNetwork = tjVal(data, 'MML10')
     const outOfNetwork = tjVal(data, 'MML11')
-    const hasSplit = inNetwork !== null || outOfNetwork !== null
-    const total = hasSplit ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : tjVal(data, 'MML02')
+    const directTotal = tjVal(data, 'MML02')
+    const hasSplit = (inNetwork ?? 0) > 0 || (outOfNetwork ?? 0) > 0 || ((inNetwork !== null || outOfNetwork !== null) && directTotal === null)
+    const total = hasSplit ? (inNetwork ?? 0) + (outOfNetwork ?? 0) : directTotal
     const posts = tjVal(data, 'MML01')
     const average = posts && posts > 0 && total !== null ? Math.round((total / posts) * 100) / 100 : null
     return { ...data, MML02: total, MML12: average }
@@ -1387,8 +1389,8 @@ export function DashboardPage() {
             {stickyHeader ? '📌 Unfreeze' : '📌 Freeze'}
           </button>
         </div>
-        <Table wrapperClassName={stickyHeader ? "max-h-[70vh]" : undefined}>
-          <TableHeader className={`bg-muted/30${stickyHeader ? ' sticky top-0 z-10' : ''}`}>
+        <Table wrapperClassName={stickyHeader ? "max-h-[70vh] relative" : undefined}>
+          <TableHeader className={stickyHeader ? 'sticky top-0 z-20 bg-muted shadow-[0_1px_0_0_hsl(var(--border))] [&_tr]:bg-muted [&_tr]:hover:bg-muted [&_th]:bg-muted' : 'bg-muted/30'}>
             <TableRow>
               <TableHead className="text-[10px] font-black uppercase">Metric Name</TableHead>
               <TableHead className="text-[10px] font-black uppercase text-center">Current Week</TableHead>
@@ -1640,12 +1642,12 @@ export function DashboardPage() {
       setCustomMetricsByClient(customMetricsMap)
 
       // Backfill high scores for all clients - scans full history and self-heals stale/missing records
-      Promise.all(
+      Promise.allSettled(
         (clientsData || []).map((c: any) => backfillHighScores(c.id))
       ).then(async () => {
         // Re-fetch high scores after backfill so UI reflects corrected values
         const refreshed = await fetchAllHighScores()
-        if (refreshed) setHighScores(refreshed)
+        if (refreshed && requestId === dashboardRequestRef.current) setHighScores(refreshed)
       }).catch(error => {
         console.error('High-score refresh failed:', error)
       })

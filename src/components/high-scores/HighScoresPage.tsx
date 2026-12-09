@@ -193,7 +193,7 @@ export function HighScoresPage() {
                 // formatMetricDisplay looks the metric up in the global catalog itself
                 // and misses custom (X##) metrics — format those directly from the
                 // already-resolved `metric` instead of falling back to a bare number.
-                const isUncatalogedPercent = !!metric && !metricMap.has(metric.id) && metric.unit === '%'
+                const isUncatalogedPercent = !!metric && !metricMap.has(metric.id) && (metric.type === 'percentage' || metric.unit === '%')
                 const fmtScore = (val: number | null) => {
                   if (val === null || val === undefined) return '-'
                   return isUncatalogedPercent ? `${Number(val).toFixed(1)}%` : formatMetricDisplay(val, score.metric_id)

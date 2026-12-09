@@ -51,6 +51,7 @@ export async function backfillHighScores(clientId: string): Promise<void> {
   // Track per-month sums of the raw underlying counters, to derive monthly bests
   const monthSums: Record<string, Record<string, number>> = {}
   const monthCounts: Record<string, Record<string, number>> = {}
+  const scannedWeeks = new Set(rows.map(r => r.week_start))
 
   const addToMonth = (month: string, id: string, val: number) => {
     if (!monthSums[month]) monthSums[month] = {}
@@ -74,6 +75,11 @@ export async function backfillHighScores(clientId: string): Promise<void> {
     const C09 = C09stored ?? (C09computed > 0 ? C09computed : null)
     const C10 = readLinkedInImpressions(cm)
     const C26 = C09 && C09 > 0 && C10 ? Math.round((C10 / C09) * 100) / 100 : null
+    const rawC36 = readNum(cm, 'C36')
+    const rawC37 = readNum(cm, 'C37')
+    const isLegacyCountSplit = C10 && C10 > 0 && ((rawC36 ?? 0) > 100 || (rawC37 ?? 0) > 100)
+    const C36 = isLegacyCountSplit ? Math.round(((rawC36 ?? 0) / C10!) * 10000) / 100 : rawC36
+    const C37 = isLegacyCountSplit ? Math.round(((rawC37 ?? 0) / C10!) * 10000) / 100 : rawC37
 
     TRACKED_METRICS.forEach(({ id, name, category }) => {
       const col = category === 'content' ? cm : lm
@@ -82,6 +88,9 @@ export async function backfillHighScores(clientId: string): Promise<void> {
       if (id === 'C09') val = C09
       else if (id === 'C10') val = C10
       else if (id === 'C26') val = C26
+      else if (id === 'C36') val = C36
+      else if (id === 'C37') val = C37
+      else if (id === 'L22') val = readNum(lm, 'L22') ?? readNum(lm, 'L23')
       else val = readNum(col, id)
       if (val !== null) {
         if (val > 0 && (!best[id] || val > best[id].value)) {
@@ -161,13 +170,19 @@ export async function backfillHighScores(clientId: string): Promise<void> {
     })
   }
 
-  if (Object.keys(best).length === 0) return
+  const scannedMonths = new Set(Object.keys(monthSums))
+  const standardPercentageIds = new Set(
+    ALL_METRICS.filter(m => m.type === 'percentage' || RATE_DEPENDENCIES[m.id]).map(m => m.id)
+  )
+  const sliderIds = new Set(
+    [...ALL_METRICS, ...customMetrics].filter(m => m.type === 'slider').map(m => m.id)
+  )
+  const isCorruptRecord = (id: string, num: number) =>
+    (standardPercentageIds.has(id) && num > 100) || (sliderIds.has(id) && num > 10)
 
-  // A stored record is never LOWERED here. Records can be higher than anything in
-  // weekly_data on purpose — e.g. imported from the old CEO scorecard spreadsheet,
-  // which covers history from before the app — and recomputing purely from the
-  // rows we have would erase them on the next dashboard load. (Trade-off: a record
-  // set by a week that is later edited down no longer corrects itself.)
+  // Fetch existing high_scores so we can keep true pre-app records (weeks/months
+  // not present in weekly_data) while still self-healing any record whose week/month
+  // IS in weekly_data or that held corrupted values (e.g. >100% rates or old summed sliders).
   const { data: existing, error: existingError } = await supabase
     .from('high_scores')
     .select('metric_id, lifetime_high, achieved_week, lifetime_high_month, achieved_month')
@@ -179,29 +194,48 @@ export async function backfillHighScores(clientId: string): Promise<void> {
   const upsertRows = Object.entries(best).map(([id, { value, week, name }]) => {
     const ex = existingById[id]
     const monthValue = bestMonth[id]?.value ?? null
-    const keepWeek = ex?.lifetime_high != null && Number(ex.lifetime_high) > value
-    const keepMonth = ex?.lifetime_high_month != null && (monthValue === null || Number(ex.lifetime_high_month) > monthValue)
+    const existingWeekNum = ex?.lifetime_high != null ? Number(ex.lifetime_high) : null
+    const existingMonthNum = ex?.lifetime_high_month != null ? Number(ex.lifetime_high_month) : null
+    const keepWeek = existingWeekNum !== null
+      && existingWeekNum > value
+      && !!ex?.achieved_week
+      && !scannedWeeks.has(ex.achieved_week)
+      && !isCorruptRecord(id, existingWeekNum)
+    const keepMonth = existingMonthNum !== null
+      && !!ex?.achieved_month
+      && ex.achieved_month !== currentMonth
+      && !scannedMonths.has(ex.achieved_month)
+      && !isCorruptRecord(id, existingMonthNum)
+      && (monthValue === null || existingMonthNum > monthValue)
     return {
       client_id: clientId,
       metric_id: id,
       metric_name: name,
-      lifetime_high: keepWeek ? Number(ex.lifetime_high) : value,
+      lifetime_high: keepWeek ? existingWeekNum! : value,
       achieved_week: keepWeek ? ex.achieved_week : week,
-      lifetime_high_month: keepMonth ? Number(ex.lifetime_high_month) : monthValue,
+      lifetime_high_month: keepMonth ? existingMonthNum! : monthValue,
       achieved_month: keepMonth ? ex.achieved_month : (bestMonth[id]?.month ?? null),
       updated_at: new Date().toISOString(),
     }
   })
 
-  // Never delete the existing records before their replacements are safely
-  // persisted. A failed insert previously left the client's entire high-score
-  // history empty. Upsert updates the calculated truth in one request while
-  // preserving the last known records if the request fails.
-  const { error: upsertError } = await supabase
-    .from('high_scores')
-    .upsert(upsertRows, { onConflict: 'client_id,metric_id' })
-  if (upsertError) throw upsertError
-  console.log(`✅ Backfilled ${upsertRows.length} true high score(s) for client ${clientId}`)
+  // Clean up any stale row whose achieved_week was inside scanned weekly_data
+  // but now has no positive entries (e.g. a typo that was cleared back to blank/0).
+  const staleMetricIds = (existing ?? [])
+    .filter(row => !best[row.metric_id] && row.achieved_week && scannedWeeks.has(row.achieved_week))
+    .map(row => row.metric_id)
+  if (staleMetricIds.length > 0) {
+    await supabase.from('high_scores').delete().eq('client_id', clientId).in('metric_id', staleMetricIds)
+  }
+
+  // Never delete existing valid records before replacements are safely persisted.
+  if (upsertRows.length > 0) {
+    const { error: upsertError } = await supabase
+      .from('high_scores')
+      .upsert(upsertRows, { onConflict: 'client_id,metric_id' })
+    if (upsertError) throw upsertError
+    console.log(`✅ Backfilled ${upsertRows.length} true high score(s) for client ${clientId}`)
+  }
 }
 
 // Derived from the catalog, not a hand-maintained id list — a hardcoded list
@@ -232,6 +266,11 @@ export async function detectAndUpdateHighScores(
   const _C09 = _C09stored ?? (_C09computed > 0 ? _C09computed : null)
   const _C10 = readLinkedInImpressions(contentMetrics)
   const _C26 = _C09 && _C09 > 0 && _C10 ? Math.round((_C10 / _C09) * 100) / 100 : null
+  const _rawC36 = readNum(contentMetrics, 'C36')
+  const _rawC37 = readNum(contentMetrics, 'C37')
+  const _isLegacySplit = _C10 && _C10 > 0 && ((_rawC36 ?? 0) > 100 || (_rawC37 ?? 0) > 100)
+  const _C36 = _isLegacySplit ? Math.round(((_rawC36 ?? 0) / _C10!) * 10000) / 100 : _rawC36
+  const _C37 = _isLegacySplit ? Math.round(((_rawC37 ?? 0) / _C10!) * 10000) / 100 : _rawC37
 
   TRACKED_METRICS.forEach(({ id, name, category }) => {
     const col = category === 'content' ? contentMetrics : leadgenMetrics
@@ -239,6 +278,9 @@ export async function detectAndUpdateHighScores(
     if (id === 'C09') val = _C09
     else if (id === 'C10') val = _C10
     else if (id === 'C26') val = _C26
+    else if (id === 'C36') val = _C36
+    else if (id === 'C37') val = _C37
+    else if (id === 'L22') val = readNum(leadgenMetrics, 'L22') ?? readNum(leadgenMetrics, 'L23')
     else val = readNum(col, id)
     if (val !== null && val > 0) {
       values[id] = { value: val, name }
@@ -311,6 +353,9 @@ export async function detectAndUpdateHighScores(
       console.log(`✅ High scores updated: ${upsertRows.length} records checked, ${newRecords.length} new highs`)
     }
   }
+
+  // Re-sync monthly highs too so High Scores page and Dashboard stay aligned right on save.
+  await backfillHighScores(clientId).catch(err => console.error('Monthly high-score sync failed:', err))
 
   return newRecords
 }

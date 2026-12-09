@@ -82,14 +82,16 @@ export function computeLifetimeHighs(
   const currentMonth = getTodayIST().slice(0, 7)
   const monthlyBest: Record<string, { value: number; month: string }> = {}
   const consider = (id: string, value: number, month: string) => {
-    if (!monthlyBest[id] || value > monthlyBest[id].value) monthlyBest[id] = { value, month }
+    if (value > 0 && (!monthlyBest[id] || value > monthlyBest[id].value)) monthlyBest[id] = { value, month }
   }
   for (const [month, sums] of Object.entries(monthSums)) {
-    if (month === currentMonth) continue
+    const isCurrent = month === currentMonth
     for (const [id, sum] of Object.entries(sums)) {
       if (ratePairs[id]) continue
+      if (isCurrent && averagedIds.has(id)) continue
       consider(id, averagedIds.has(id) ? sum / monthCounts[month][id] : sum, month)
     }
+    if (isCurrent) continue
     for (const [id, [numId, denId, scale]] of Object.entries(ratePairs)) {
       if (sums[numId] === undefined || !(sums[denId] > 0)) continue
       const ratio = sums[numId] / sums[denId]

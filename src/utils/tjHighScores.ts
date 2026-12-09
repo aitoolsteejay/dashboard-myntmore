@@ -33,7 +33,17 @@ export async function fetchTJLifetimeHighs(): Promise<TJLifetimeHighs> {
     ...(customMetrics ?? []).filter(m => m.type === 'percentage').map(m => m.metric_key),
   ])
 
-  return computeLifetimeHighs(data as any[], TJ_METRIC_COLUMNS, {
+  // Backfill missing derived Total Posts (TJI04 = Carousels TJI02 + Reels TJI03) on older rows.
+  const rows = (data as any[]).map(row => {
+    const ig = row.instagram as Record<string, { value?: unknown }> | null
+    if (!ig || (ig.TJI04?.value !== undefined && ig.TJI04?.value !== null && ig.TJI04?.value !== '')) return row
+    const carousels = Number(ig.TJI02?.value ?? 0) || 0
+    const reels = Number(ig.TJI03?.value ?? 0) || 0
+    if (carousels === 0 && reels === 0) return row
+    return { ...row, instagram: { ...ig, TJI04: { value: carousels + reels } } }
+  })
+
+  return computeLifetimeHighs(rows, TJ_METRIC_COLUMNS, {
     averagedIds: new Set([...percentageIds, ...AVERAGED_NUMBER_IDS]),
     cumulativeIds: CUMULATIVE_METRIC_IDS,
   })

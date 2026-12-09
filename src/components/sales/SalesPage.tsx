@@ -660,7 +660,41 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                 </AccordionItem>
                 )}
 
-                {/* Enwil and Tejas meeting trackers — same fields as the company total below */}
+                {/* Meeting Tracker (Company Total) — filled automatically from the Enwil and Tejas trackers */}
+                {isEnabled('meeting_tracker') && (
+                <AccordionItem value="meetings" className="border rounded-lg bg-card overflow-hidden">
+                  <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Meeting Tracker (Company Total)</AccordionTrigger>
+                  <AccordionContent className="p-4 space-y-4">
+                    <p className="text-xs font-semibold text-muted-foreground">Filled automatically from the Enwil and Tejas meetings below. Edit those, not these.</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[
+                        ...COMPANY_TRACKER_FIELDS.slice(0, COMPANY_SOURCES.length),
+                        // Retired source: only shown for a week that still has a number in it.
+                        ...((parseFloat(formData.meeting_tracker[COMPANY_RETIRED_SOURCE_ID]) || 0) !== 0
+                          ? [{ id: COMPANY_RETIRED_SOURCE_ID, label: 'Booked via Other (old)', kind: 'input' as const }]
+                          : []),
+                        ...COMPANY_TRACKER_FIELDS.slice(COMPANY_SOURCES.length),
+                      ].map(f => {
+                        const value = parseFloat(formData.meeting_tracker[f.id]) || 0
+                        return (
+                          <div key={f.id} className="space-y-1.5">
+                            <Label className="text-xs font-bold uppercase opacity-60">{f.id} - {f.label}{f.kind === 'input' && f.unit ? ` ${f.unit}` : ''}</Label>
+                            {f.kind === 'revenue' ? (
+                              <div className="h-10 bg-gold/10 border border-gold/30 rounded-md flex items-center px-3 font-bold text-lg text-gold">₹{value.toLocaleString()}</div>
+                            ) : (
+                              <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
+                                {f.kind === 'rate' ? `${value}%` : f.unit === '₹' ? `₹${value.toLocaleString()}` : value}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+                )}
+
+                {/* Enwil and Tejas meeting trackers — same fields as the company total above */}
                 {MEETING_TRACKERS.filter(cfg => isEnabled(cfg.key)).map(cfg => {
                   const section = formData[cfg.key] || {}
                   const derived = deriveMeetingTracker(cfg, section)
@@ -689,40 +723,6 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                     </AccordionItem>
                   )
                 })}
-
-                {/* Meeting Tracker (Company Total) — filled automatically from the Enwil and Tejas trackers */}
-                {isEnabled('meeting_tracker') && (
-                <AccordionItem value="meetings" className="border rounded-lg bg-card overflow-hidden">
-                  <AccordionTrigger className="px-4 py-3 hover:bg-muted/30 hover:no-underline font-bold text-lg">Meeting Tracker (Company Total)</AccordionTrigger>
-                  <AccordionContent className="p-4 space-y-4">
-                    <p className="text-xs font-semibold text-muted-foreground">Filled automatically from the Enwil and Tejas meetings above. Edit those, not these.</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {[
-                        ...COMPANY_TRACKER_FIELDS.slice(0, COMPANY_SOURCES.length),
-                        // Retired source: only shown for a week that still has a number in it.
-                        ...((parseFloat(formData.meeting_tracker[COMPANY_RETIRED_SOURCE_ID]) || 0) !== 0
-                          ? [{ id: COMPANY_RETIRED_SOURCE_ID, label: 'Booked via Other (old)', kind: 'input' as const }]
-                          : []),
-                        ...COMPANY_TRACKER_FIELDS.slice(COMPANY_SOURCES.length),
-                      ].map(f => {
-                        const value = parseFloat(formData.meeting_tracker[f.id]) || 0
-                        return (
-                          <div key={f.id} className="space-y-1.5">
-                            <Label className="text-xs font-bold uppercase opacity-60">{f.id} - {f.label}{f.kind === 'input' && f.unit ? ` ${f.unit}` : ''}</Label>
-                            {f.kind === 'revenue' ? (
-                              <div className="h-10 bg-gold/10 border border-gold/30 rounded-md flex items-center px-3 font-bold text-lg text-gold">₹{value.toLocaleString()}</div>
-                            ) : (
-                              <div className="h-10 bg-muted/50 rounded-md flex items-center px-3 font-bold text-lg">
-                                {f.kind === 'rate' ? `${value}%` : f.unit === '₹' ? `₹${value.toLocaleString()}` : value}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-                )}
                 {/* Aha Moments */}
                 {isEnabled('aha_moments') && (
                 <AccordionItem value="aha_moments" className="border rounded-lg bg-card overflow-hidden">
