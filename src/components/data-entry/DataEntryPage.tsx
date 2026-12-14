@@ -2107,20 +2107,17 @@ export function DataEntryPage() {
     </div>
   )
 
-  const renderLeadgenAhaMoments = () => {
-    const ahaMetrics = filteredMetrics(effectiveMetrics.leadgen).filter(m => m.group === 'Aha Moments')
-    if (ahaMetrics.length === 0) return null
+  const renderMetricGrid = (groupMetrics: Metric[]) => {
+    const allValues = Object.entries(formData).reduce((acc, [k, v]: [string, any]) => ({ ...acc, [k]: v.value }), {})
     return (
-      <div className="mt-8 border-t pt-8">
-        <h2 className="text-xl font-black tracking-tight uppercase mb-4">Aha Moments</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {ahaMetrics.map(m => {
-            const data = formData[m.id] || {}
-            const score = highScores.find(s => s.metric_id === m.id)
-            const prev = (previousWeeklyData?.leadgen_metrics as Record<string, Record<string, unknown>>)?.[m.id]
-            return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {groupMetrics.map(m => {
+          const data = formData[m.id] || {}
+          const score = highScores.find(s => s.metric_id === m.id)
+          const prev = (previousWeeklyData?.leadgen_metrics as Record<string, Record<string, unknown>>)?.[m.id]
+          return (
+            <div key={m.id} id={`metric-${m.id}`} className="scroll-mt-44">
               <MetricCard
-                key={m.id}
                 metric={m}
                 value={data.value}
                 target={data.target}
@@ -2132,11 +2129,37 @@ export function DataEntryPage() {
                 onChange={(v) => handleMetricChange(m.id, 'value', v)}
                 onNoteChange={(n) => handleMetricChange(m.id, 'note', n)}
                 note={data.note}
-                allValues={Object.entries(formData).reduce((acc, [k, v]: [string, any]) => ({ ...acc, [k]: v.value }), {})}
+                allValues={allValues}
               />
-            )
-          })}
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  const renderLeadgenAhaMoments = () => {
+    const ahaMetrics = filteredMetrics(effectiveMetrics.leadgen).filter(m => m.group === 'Aha Moments')
+    if (ahaMetrics.length === 0) return null
+    return (
+      <div className="mt-8 border-t pt-8">
+        <h2 className="text-xl font-black tracking-tight uppercase mb-4">Aha Moments</h2>
+        {renderMetricGrid(ahaMetrics)}
+      </div>
+    )
+  }
+
+  const renderColdEmailing = () => {
+    const coldEmailMetrics = effectiveMetrics.leadgen.filter(m => m.group === 'Cold Emailing')
+    return (
+      <div className="rounded-lg border bg-card p-6 space-y-4">
+        <div className="flex items-center justify-between border-b pb-3">
+          <div>
+            <h2 className="text-lg font-black tracking-tight uppercase">Cold Emailing</h2>
+            <p className="text-xs text-muted-foreground">Weekly outbound email metrics for this client. Reply rates calculate automatically.</p>
+          </div>
         </div>
+        {renderMetricGrid(coldEmailMetrics)}
       </div>
     )
   }
@@ -2420,7 +2443,7 @@ export function DataEntryPage() {
               )}
             </TabsContent>
             <TabsContent value="cold_email" forceMount>
-              {renderMetrics(effectiveMetrics.leadgen.filter(m => m.group === 'Cold Emailing'))}
+              {renderColdEmailing()}
             </TabsContent>
 
           </>
