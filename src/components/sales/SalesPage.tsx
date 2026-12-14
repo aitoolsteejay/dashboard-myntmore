@@ -129,7 +129,7 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
           tj_outreach: { SO01: flat.SO01, SO02: flat.SO02, SO03: flat.SO03, SO04: flat.SO04, SO05: flat.SO05, SO06: flat.SO06, SO07: flat.SO07, SO08: flat.SO08, SO09: flat.SO09 },
           jahnvi_outreach: { SO10: flat.SO10, SO11: flat.SO11, SO12: flat.SO12, SO13: flat.SO13, SO14: flat.SO14, SO15: flat.SO15, SO16: flat.SO16, SO17: flat.SO17 },
           shirin_outreach: { SO18: flat.SO18, SO19: flat.SO19, SO20: flat.SO20, SO21: flat.SO21, SO22: flat.SO22, SO23: flat.SO23, SO24: flat.SO24, SO25: flat.SO25, SO26: flat.SO26, SO27: flat.SO27, SO28: flat.SO28 },
-          cold_email: { SO29: flat.SO29, SO30: flat.SO30, SO31: flat.SO31, SO32: flat.SO32, SO33: flat.SO33, SO34: flat.SO34, SO35: flat.SO35, SO50: flat.SO50, SO51: flat.SO51, SO53: flat.SO53, SO55: flat.SO55, SO61: flat.SO61 },
+          cold_email: { SO29: flat.SO29, SO30: flat.SO30, SO31: flat.SO31, SO32: flat.SO32, SO33: flat.SO33, SO34: flat.SO34, SO35: flat.SO35, SO50: flat.SO50, SO51: flat.SO51, SO53: flat.SO53, SO55: flat.SO55, SO56: (data.cold_email as any)?.SO56 ?? (data.cold_email as any)?.SO61 },
           ...Object.fromEntries(MEETING_TRACKERS.map(cfg => [cfg.key, Object.fromEntries(meetingTrackerStoredIds(cfg).map(id => [id, flat[id]]))])),
           meeting_tracker: { SO36: flat.SO36, SO37: flat.SO37, SO38: flat.SO38, SO39: flat.SO39, SO56: flat.SO56, SO57: flat.SO57, SO58: flat.SO58, SO40: flat.SO40, SO41: flat.SO41, SO42: flat.SO42, SO43: flat.SO43, SO44: flat.SO44, SO45: flat.SO45, SO46: flat.SO46, SO47: flat.SO47, SO48: flat.SO48, SO49: flat.SO49 },
           aha_moments: { SO59: flat.SO59, SO60: flat.SO60 }
@@ -657,8 +657,8 @@ export function SalesOutreachPage({ embedded }: { embedded?: boolean } = {}) {
                       <Input type="number" value={formData.cold_email.SO55 || ''} onChange={e => updateMetric('cold_email', 'SO55', e.target.value)} />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase opacity-60">SO61 - Meetings Booked</Label>
-                      <Input type="number" value={formData.cold_email.SO61 || ''} onChange={e => updateMetric('cold_email', 'SO61', e.target.value)} />
+                      <Label className="text-xs font-bold uppercase opacity-60">SO56 - Meetings Booked</Label>
+                      <Input type="number" value={formData.cold_email.SO56 || ''} onChange={e => updateMetric('cold_email', 'SO56', e.target.value)} />
                     </div>
                   </AccordionContent>
                 </AccordionItem>

@@ -114,11 +114,11 @@ const COLD_EMAIL_INTERNAL_METRICS = [
   { id: 'SO53', name: 'Positive Replies', auto: false },
   { id: 'SO54', name: 'Positive Reply Rate', auto: true },
   { id: 'SO55', name: 'Replied with OOO', auto: false },
-  { id: 'SO61', name: 'Meetings Booked', auto: false },
+  { id: 'SO56', name: 'Meetings Booked', auto: false },
   { id: 'SO59', name: 'Content Aha Moments', auto: false },
   { id: 'SO60', name: 'Lead Gen Aha Moments', auto: false },
 ]
-const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO61', 'SO59', 'SO60'] // only non-auto ones get targets
+const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO56', 'SO59', 'SO60'] // only non-auto ones get targets
 
 export function SettingsTargetsPage() {
   const { user } = useAuth()

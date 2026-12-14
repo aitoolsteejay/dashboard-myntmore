@@ -294,7 +294,6 @@ function buildSalesSheet(rows: any[]) {
     SO53: 'Cold Emailing: Positive Replies',
     SO54: 'Cold Emailing: Positive Reply Rate %',
     SO55: 'Cold Emailing: Replied with OOO',
-    SO61: 'Cold Emailing: Meetings Booked',
     // Enwil / Tejas meeting trackers (same fields as the company total). SE04 / ST04 are the retired "Other" source.
     SE04: 'Enwil Meetings: Via Other (retired)',
     ST04: 'Tejas Meetings: Via Other (retired)',
@@ -341,7 +340,14 @@ function buildSalesSheet(rows: any[]) {
         'Week Label': row.week_label ?? '',
       }
       for (const [id, label] of Object.entries(SALES_FIELDS)) {
-        const v = flat[id]
+        if (id === 'SO55') {
+          const v = flat[id]
+          base[label] = v != null ? (typeof v === 'object' && 'value' in (v as object) ? (v as any).value : v) : ''
+          const ceBooked = asRecord(row.cold_email).SO56 ?? asRecord(row.cold_email).SO61
+          base['Cold Emailing: Meetings Booked'] = ceBooked != null ? (typeof ceBooked === 'object' && 'value' in (ceBooked as object) ? (ceBooked as any).value : ceBooked) : ''
+          continue
+        }
+        const v = id === 'SO56' ? asRecord(row.meeting_tracker).SO56 : flat[id]
         base[label] = v != null ? (typeof v === 'object' && 'value' in (v as object) ? (v as any).value : v) : ''
       }
       return base

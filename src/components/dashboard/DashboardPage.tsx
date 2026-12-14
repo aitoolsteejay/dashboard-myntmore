@@ -1825,10 +1825,10 @@ export function DashboardPage() {
   // One title bar + monthly goal cards + the standard 7-column table — the
   // shared layout every company-wide (non-client) section now uses, matching
   // the per-client Content/Lead Gen metric tables.
-  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource, notes }: {
+  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource, notes, sectionTargets, sectionMonthlyTargets }: {
     key: string; title: string; icon: any; metrics: any[]; current: any; prev: any
     mtd: Record<string, number>; highs: Record<string, any>; targetSource?: any
-    notes?: Record<string, string>
+    notes?: Record<string, string>; sectionTargets?: any[]; sectionMonthlyTargets?: any[]
   }) => (
     <div key={key} className="space-y-4">
       <BlockHeader id={key} title={title} icon={Icon} />
@@ -1836,15 +1836,15 @@ export function DashboardPage() {
         <>
           <TJGoalCards
             metrics={metrics.filter(m => m.type !== 'textarea')}
-            tjMonthlyTargets={tjMonthlyTargets}
+            tjMonthlyTargets={sectionMonthlyTargets ?? tjMonthlyTargets}
             tjMtdTotals={mtd}
           />
           <CompanyMetricTable
             metrics={metrics.filter(m => m.type !== 'textarea')}
             currentData={current}
             prevData={prev}
-            tjTargets={tjTargets}
-            tjMonthlyTargets={tjMonthlyTargets}
+            tjTargets={sectionTargets ?? tjTargets}
+            tjMonthlyTargets={sectionMonthlyTargets ?? tjMonthlyTargets}
             tjMtdTotals={mtd}
             highs={highs}
             targetSource={targetSource}
@@ -2043,7 +2043,14 @@ export function DashboardPage() {
                           current: isMonthlyView ? monthSalesAgg[section.key] : (salesData as any)?.[section.key],
                           prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
                           mtd: monthSalesAgg[section.key],
-                          highs: salesLifetimeHighs,
+                          highs: section.id === 'cold_emailing'
+                            ? { ...salesLifetimeHighs, ...(salesLifetimeHighs['cold_email:SO56'] ? { SO56: salesLifetimeHighs['cold_email:SO56'] } : { SO56: undefined as any }) }
+                            : salesLifetimeHighs,
+                          // Meeting Tracker's SO56 ("Booked via Website | AI") shares metric_id SO56
+                          // with Cold Emailing's SO56 ("Meetings Booked"), so keep Cold Emailing's
+                          // target isolated from the read-only Meeting Tracker table.
+                          sectionTargets: section.key === 'meeting_tracker' ? tjTargets.filter(t => t.metric_id !== 'SO56') : undefined,
+                          sectionMonthlyTargets: section.key === 'meeting_tracker' ? tjMonthlyTargets.filter(t => t.metric_id !== 'SO56') : undefined,
                         }))}
                       </div>
                     ) : (
