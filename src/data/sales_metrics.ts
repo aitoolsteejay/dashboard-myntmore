@@ -66,6 +66,7 @@ export const SALES_SECTIONS: SalesSection[] = [
       n('SO50', 'Emails Sent (Week)', { hasTarget: true }), n('SO51', 'Replies', { hasTarget: true }),
       p('SO52', 'Reply Rate'), n('SO53', 'Positive Replies', { hasTarget: true }),
       p('SO54', 'Positive Reply Rate'), n('SO55', 'Replied with OOO', { hasTarget: true }),
+      n('SO61', 'Meetings Booked', { hasTarget: true }),
     ],
   },
   {

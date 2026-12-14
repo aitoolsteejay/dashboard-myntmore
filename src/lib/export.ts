@@ -294,6 +294,7 @@ function buildSalesSheet(rows: any[]) {
     SO53: 'Cold Emailing: Positive Replies',
     SO54: 'Cold Emailing: Positive Reply Rate %',
     SO55: 'Cold Emailing: Replied with OOO',
+    SO61: 'Cold Emailing: Meetings Booked',
     // Enwil / Tejas meeting trackers (same fields as the company total). SE04 / ST04 are the retired "Other" source.
     SE04: 'Enwil Meetings: Via Other (retired)',
     ST04: 'Tejas Meetings: Via Other (retired)',
