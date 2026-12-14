@@ -56,7 +56,7 @@ export function mv(
   column: string,
   metricId: string
 ): number | null {
-  const calculatedMetrics = ['L05', 'L12', 'L14', 'L17', 'L18', 'L21', 'L26', 'C09', 'C10', 'C26']
+  const calculatedMetrics = ['L05', 'L12', 'L14', 'L17', 'L18', 'L21', 'L26', 'L34', 'L36', 'C09', 'C10', 'C26']
   if (calculatedMetrics.includes(metricId)) {
     const built = buildWeekMetrics(weekRow)
     return built?.[metricId as keyof typeof built] as number | null ?? null
@@ -93,7 +93,7 @@ export function readMetric(
   category: 'content_metrics' | 'leadgen_metrics', 
   metricId: string
 ) {
-  const calculatedMetrics = ['L05', 'L12', 'L14', 'L17', 'L18', 'L21', 'L26', 'C09', 'C10', 'C26']
+  const calculatedMetrics = ['L05', 'L12', 'L14', 'L17', 'L18', 'L21', 'L26', 'L34', 'L36', 'C09', 'C10', 'C26']
   if (calculatedMetrics.includes(metricId)) {
     const built = buildWeekMetrics(weekRow)
     return built?.[metricId as keyof typeof built] ?? null
@@ -112,7 +112,7 @@ export function formatMetricValue(val: any, metricId: string): string {
   
   // Percentage metrics
   const pctMetrics = ['L12','L14','L17','L18','L21','L26','L30','L34','L05', 'C05'] // Added C05 just in case, but user specified some L codes. Wait, let's stick to user's list.
-  const userPctMetrics = ['L12','L14','L17','L18','L21','L26','L34','L05','C36','C37']
+  const userPctMetrics = ['L12','L14','L17','L18','L21','L26','L34','L36','L05','C36','C37']
   // Any percentage-type metric in the catalog (e.g. Newsletter Open Rate), not just the hardcoded ids above.
   if (userPctMetrics.includes(metricId) || ALL_METRICS.find(m => m.id === metricId)?.type === 'percentage') {
     return Number(val).toFixed(1) + '%'

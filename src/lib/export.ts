@@ -140,6 +140,8 @@ function buildClientSheet(
       base['[L] Negative Rate %']     = L18 != null ? L18.toFixed(1) + '%' : ''
       base['[L] Existing Conn Rate %']= L21 != null ? L21.toFixed(1) + '%' : ''
       base['[L] Show-Up Rate %']      = L26 != null ? L26.toFixed(1) + '%' : ''
+      base['[L] Cold Email Reply Rate %']          = built.L34 != null ? built.L34.toFixed(1) + '%' : ''
+      base['[L] Cold Email Positive Reply Rate %'] = built.L36 != null ? built.L36.toFixed(1) + '%' : ''
 
       // Health
       base['Health Score'] = n(health?.health_score)

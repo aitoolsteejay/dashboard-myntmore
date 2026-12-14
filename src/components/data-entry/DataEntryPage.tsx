@@ -129,7 +129,7 @@ interface LeadGenCampaignEntryProps {
   selectedWeek: string
   weekOptions: { weekStart: string; weekEnd: string; label: string }[]
   weeklyData: WeeklyData | null
-  activeTab: 'content' | 'leadgen'
+  activeTab: 'content' | 'leadgen' | 'cold_email'
   campaigns: Campaign[]
   setCampaigns: (campaigns: Campaign[]) => void
   campaignWeeklyData: CampaignWeeklyData[]
@@ -1415,7 +1415,7 @@ export function DataEntryPage() {
   
   const { selectedWeek, setSelectedWeek } = useWorkspace()
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'content' | 'leadgen'>('content')
+  const [activeTab, setActiveTab] = useState<'content' | 'leadgen' | 'cold_email'>('content')
   
   const [clients, setClients] = useState<ClientSummary[]>([])
   const [clientSettings, setClientSettings] = useState<ClientSettings | null>(null)
@@ -1564,7 +1564,7 @@ export function DataEntryPage() {
       const week = savedCols?.week_start || selectedWeek
       if (clientId && week) {
         const currentContent = activeTab === 'content' ? formDataRef.current : (weeklyData?.content_metrics || {})
-        const currentLeadgen = activeTab === 'leadgen' ? formDataRef.current : (weeklyData?.leadgen_metrics || {})
+        const currentLeadgen = (activeTab === 'leadgen' || activeTab === 'cold_email') ? formDataRef.current : (weeklyData?.leadgen_metrics || {})
 
         detectAndUpdateHighScores(
           clientId,
@@ -1599,12 +1599,17 @@ export function DataEntryPage() {
 
   const queueTabSave = (
     source: Record<string, any>,
-    tab: 'content' | 'leadgen',
+    tab: 'content' | 'leadgen' | 'cold_email',
     immediate = false,
   ) => {
     if (!selectedClientId || !selectedWeek) return
 
-    const metricIds = (tab === 'content' ? effectiveMetrics.content : effectiveMetrics.leadgen)
+    const tabMetrics = tab === 'content'
+      ? effectiveMetrics.content
+      : tab === 'cold_email'
+        ? effectiveMetrics.leadgen.filter(metric => metric.group === 'Cold Emailing')
+        : effectiveMetrics.leadgen.filter(metric => metric.group !== 'Cold Emailing')
+    const metricIds = tabMetrics
       .map(metric => metric.id)
       .filter(metricId => metricEditVersionsRef.current.has(metricId))
     if (metricIds.length === 0) return
@@ -1777,7 +1782,7 @@ export function DataEntryPage() {
     }
   }
 
-  const handleTabChange = (tab: 'content' | 'leadgen') => {
+  const handleTabChange = (tab: 'content' | 'leadgen' | 'cold_email') => {
     if (selectedClientId && selectedWeek) {
       queueTabSave(formDataRef.current, activeTab, true)
     }
@@ -1936,7 +1941,7 @@ export function DataEntryPage() {
 
       // ALWAYS run high score detection and campaign totals sync safely after save
       const currentContent = activeTab === 'content' ? contentMetrics : (weeklyData?.content_metrics as Record<string, unknown> || {})
-      const currentLeadgen = activeTab === 'leadgen' ? leadGenMetrics : (weeklyData?.leadgen_metrics as Record<string, unknown> || {})
+      const currentLeadgen = (activeTab === 'leadgen' || activeTab === 'cold_email') ? leadGenMetrics : (weeklyData?.leadgen_metrics as Record<string, unknown> || {})
       
       detectAndUpdateHighScores(selectedClientId, selectedWeek, currentContent, currentLeadgen)
         .then(newRecords => {
@@ -1957,7 +1962,7 @@ export function DataEntryPage() {
         selectedClientId,
         selectedWeek,
         activeTab === 'content' ? contentMetrics : (weeklyData?.content_metrics as Record<string, unknown> || {}),
-        activeTab === 'leadgen' ? leadGenMetrics : (weeklyData?.leadgen_metrics as Record<string, unknown> || {})
+        (activeTab === 'leadgen' || activeTab === 'cold_email') ? leadGenMetrics : (weeklyData?.leadgen_metrics as Record<string, unknown> || {})
       ).catch(e => { console.warn('Health check failed:', e); return null; })
 
       if (isSubmit && healthResult) {
@@ -1981,6 +1986,7 @@ export function DataEntryPage() {
   }
 
   const filteredMetrics = (metrics: Metric[]) => {
+    if (activeTab === 'cold_email') return metrics
     if (!clientSettings) return metrics
     const activeIds = activeTab === 'content'
       ? clientSettings.active_content_metrics
@@ -2339,7 +2345,7 @@ export function DataEntryPage() {
                 </SheetContent>
             </Sheet>
             <div className="flex gap-2">
-                <Button onClick={() => handleSave(true)} disabled={saving || loading || (!contentEnabled && !leadgenEnabled)} className="bg-gold text-black hover:bg-gold/90 font-bold">
+                <Button onClick={() => handleSave(true)} disabled={saving || loading} className="bg-gold text-black hover:bg-gold/90 font-bold">
                     {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Check className="w-4 h-4 mr-2" />}
                     Submit Week
                 </Button>
@@ -2348,12 +2354,15 @@ export function DataEntryPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v: any) => handleTabChange(v)} className="space-y-6">
-        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-2 max-w-md mx-auto">
+        <TabsList className="bg-muted/50 p-1 h-auto grid grid-cols-3 max-w-xl mx-auto">
           <TabsTrigger value="content" disabled={!contentEnabled} className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black">
             Content
           </TabsTrigger>
           <TabsTrigger value="leadgen" disabled={!leadgenEnabled} className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black">
             Lead Gen
+          </TabsTrigger>
+          <TabsTrigger value="cold_email" className="py-2.5 font-bold data-[state=active]:bg-gold data-[state=active]:text-black">
+            Cold Emailing
           </TabsTrigger>
         </TabsList>
 
@@ -2362,41 +2371,56 @@ export function DataEntryPage() {
             <Loader2 className="w-10 h-10 animate-spin text-gold" />
             <p className="text-muted-foreground font-medium">Loading metrics data...</p>
           </div>
-        ) : !contentEnabled && !leadgenEnabled ? (
-          <div className="rounded-lg border border-dashed py-20 text-center text-muted-foreground">
-            No services are enabled for this client. Enable Content or Lead Gen in Settings → Metric Fields.
-          </div>
         ) : (
           <>
             <TabsContent value="content" forceMount>
-              {renderMetrics(effectiveMetrics.content.filter(m => m.group !== 'Qualitative'))}
-              {renderContentQualitative()}
+              {contentEnabled ? (
+                <>
+                  {renderMetrics(effectiveMetrics.content.filter(m => m.group !== 'Qualitative'))}
+                  {renderContentQualitative()}
+                </>
+              ) : (
+                <div className="rounded-lg border border-dashed py-20 text-center text-muted-foreground">
+                  Content service is disabled for this client. Enable it in Settings → Metric Fields.
+                </div>
+              )}
             </TabsContent>
             <TabsContent value="leadgen" forceMount>
-              <LeadGenCampaignEntry
-                selectedClientId={selectedClientId}
-                selectedWeek={selectedWeek}
-                weekOptions={weekOptions}
-                weeklyData={weeklyData}
-                activeTab={activeTab}
-                campaigns={campaigns}
-                setCampaigns={setCampaigns}
-                campaignWeeklyData={campaignWeeklyData}
-                formData={formData}
-                handleMetricChange={handleMetricChange}
-                user={user}
-                contentSaveStatus={contentSaveStatus}
-                fetchData={fetchData}
-                toggleCampaignStatus={toggleCampaignStatus}
-                deleteCampaign={deleteCampaign}
-                showInactive={showInactive}
-                setShowInactive={setShowInactive}
-                setEditingCampaign={setEditingCampaign}
-                registerCampaignSave={registerCampaignSave}
-                customLeadgenMetrics={effectiveMetrics.leadgen.filter(m => !LEADGEN_METRICS.some(std => std.id === m.id))}
-              />
-              {renderLeadgenAhaMoments()}
-              {renderLeadgenQualitative()}
+              {leadgenEnabled ? (
+                <>
+                  <LeadGenCampaignEntry
+                    selectedClientId={selectedClientId}
+                    selectedWeek={selectedWeek}
+                    weekOptions={weekOptions}
+                    weeklyData={weeklyData}
+                    activeTab={activeTab}
+                    campaigns={campaigns}
+                    setCampaigns={setCampaigns}
+                    campaignWeeklyData={campaignWeeklyData}
+                    formData={formData}
+                    handleMetricChange={handleMetricChange}
+                    user={user}
+                    contentSaveStatus={contentSaveStatus}
+                    fetchData={fetchData}
+                    toggleCampaignStatus={toggleCampaignStatus}
+                    deleteCampaign={deleteCampaign}
+                    showInactive={showInactive}
+                    setShowInactive={setShowInactive}
+                    setEditingCampaign={setEditingCampaign}
+                    registerCampaignSave={registerCampaignSave}
+                    customLeadgenMetrics={effectiveMetrics.leadgen.filter(m => !LEADGEN_METRICS.some(std => std.id === m.id) && m.group !== 'Cold Emailing')}
+                  />
+                  {renderLeadgenAhaMoments()}
+                  {renderLeadgenQualitative()}
+                </>
+              ) : (
+                <div className="rounded-lg border border-dashed py-20 text-center text-muted-foreground">
+                  Lead Gen service is disabled for this client. Enable it in Settings → Metric Fields.
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="cold_email" forceMount>
+              {renderMetrics(effectiveMetrics.leadgen.filter(m => m.group === 'Cold Emailing'))}
             </TabsContent>
 
           </>

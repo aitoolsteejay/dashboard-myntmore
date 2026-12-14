@@ -866,6 +866,8 @@ export function DashboardPage() {
         total.L18 = calcRateCapped(total.L16, total.L13) || 0
         total.L21 = calcRateCapped(total.L20, total.L19) || 0
         total.L26 = calcRateCapped(total.L25, total.L24) || 0
+        total.L34 = calcRateCapped(total.L33, total.L32) || 0
+        total.L36 = calcRateCapped(total.L35, total.L33) || 0
         total.C26 = total.C09 > 0 && total.C10 !== undefined ? total.C10 / total.C09 : 0
         // Any percentage-type metric (standard or custom) not already
         // recomputed via calcRateCapped above is a per-week rate — average
@@ -2132,6 +2134,12 @@ export function DashboardPage() {
                       if (clientMtdCounts['L19'] || clientMtdCounts['L20']) {
                         clientMtdTotals['L21'] = calcRateCapped(clientMtdTotals['L20'], clientMtdTotals['L19']) || 0
                       }
+                      if (clientMtdCounts['L32'] || clientMtdCounts['L33']) {
+                        clientMtdTotals['L34'] = calcRateCapped(clientMtdTotals['L33'], clientMtdTotals['L32']) || 0
+                      }
+                      if (clientMtdCounts['L33'] || clientMtdCounts['L35']) {
+                        clientMtdTotals['L36'] = calcRateCapped(clientMtdTotals['L35'], clientMtdTotals['L33']) || 0
+                      }
 
                       return (
                         <React.Fragment key={client.id}>
@@ -2325,7 +2333,7 @@ export function DashboardPage() {
                                     />
                                     <MetricTable
                                       tableId={`${client.id}:leadgen`}
-                                      metrics={activeMetricsFor(client.id, 'leadgen').filter(m => m.group !== 'Qualitative')}
+                                      metrics={activeMetricsFor(client.id, 'leadgen').filter(m => m.group !== 'Qualitative' && m.group !== 'Cold Emailing')}
                                       currentData={currentData}
                                       prevData={prevData}
                                       category="leadgen_metrics"
@@ -2336,6 +2344,40 @@ export function DashboardPage() {
                                     />
                                     </>}
                                   </div>}
+
+                                  {/* Client Cold Emailing */}
+                                  {(() => {
+                                    const coldEmailMetrics = LEADGEN_METRICS.filter(m => m.group === 'Cold Emailing')
+                                    const coldIds = new Set(coldEmailMetrics.map(m => m.id))
+                                    const clientHighList = highScores.filter(h => h.client_id === client.id)
+                                    const hasColdEmailData = coldEmailMetrics.some(m =>
+                                      readNum(asDashboardRecord(currentData?.leadgen_metrics), m.id) !== null ||
+                                      readNum(asDashboardRecord(prevData?.leadgen_metrics), m.id) !== null ||
+                                      clientMtdTotals[m.id] !== undefined
+                                    ) ||
+                                      clientTargets.some(t => coldIds.has(t.metric_id)) ||
+                                      clientMonthlyTargets.some(t => coldIds.has(t.metric_id)) ||
+                                      clientHighList.some(h => coldIds.has(h.metric_id))
+                                    if (!hasColdEmailData) return null
+                                    return (
+                                      <div className="space-y-4">
+                                        <BlockHeader id={`${client.id}:cold_email`} title="Cold Emailing" icon={Mail} />
+                                        {!collapsedBlocks.has(`${client.id}:cold_email`) && (
+                                          <MetricTable
+                                            tableId={`${client.id}:cold_email`}
+                                            metrics={coldEmailMetrics}
+                                            currentData={currentData}
+                                            prevData={prevData}
+                                            category="leadgen_metrics"
+                                            clientTargets={clientTargets}
+                                            clientMonthlyTargets={clientMonthlyTargets}
+                                            clientMtdTotals={clientMtdTotals}
+                                            clientHighScores={clientHighList}
+                                          />
+                                        )}
+                                      </div>
+                                    )
+                                  })()}
                                 </div>
                                 
                                 {isServiceEnabled(client.id, 'leadgen') && (

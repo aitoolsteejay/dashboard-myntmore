@@ -17,6 +17,8 @@ export const RATE_DEPENDENCIES: Record<string, [string, string]> = {
   L18: ['L16', 'L13'],
   L21: ['L20', 'L19'],
   L26: ['L25', 'L24'],
+  L34: ['L33', 'L32'],
+  L36: ['L35', 'L33'],
 }
 
 /**

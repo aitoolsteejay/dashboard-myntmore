@@ -165,6 +165,9 @@ export function buildWeekMetrics(weekRow: any, extraMetrics: Metric[] = []) {
   const L20 = result.L20
   const L24 = result.L24
   const L25 = result.L25
+  const L32 = result.L32
+  const L33 = result.L33
+  const L35 = result.L35
 
   // 2. Overwrite with live calculations
   result.C10 = C10
@@ -183,6 +186,8 @@ export function buildWeekMetrics(weekRow: any, extraMetrics: Metric[] = []) {
   result.L18 = calcNegativeRate(L16, L13)
   result.L21 = calcExistingConnRate(L20, L19)
   result.L26 = calcMeetingShowUpRate(L25, L24)
+  result.L34 = calcRateCapped(L33, L32)
+  result.L36 = calcRateCapped(L35, L33)
 
   return result
 }

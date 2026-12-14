@@ -100,6 +100,14 @@ export const LEADGEN_METRICS: Metric[] = [
   { id: 'L25', name: 'Meetings Attended', type: 'number', category: 'leadgen', group: 'Pipeline & Conversion', hasTarget: false, hasNote: false },
   { id: 'L26', name: 'Meeting Show Up Rate', type: 'auto', category: 'leadgen', group: 'Pipeline & Conversion', autoFormula: 'L25/L24*100', dependsOn: ['L25','L24'], hasTarget: false, hasNote: false, unit: '%' },
   { id: 'L27', name: 'Leads Generated', type: 'number', category: 'leadgen', group: 'Pipeline & Conversion', hasTarget: true, hasNote: false },
+  // Cold Emailing
+  { id: 'L32', name: 'Cold Emails Sent', type: 'number', category: 'leadgen', group: 'Cold Emailing', hasTarget: true, hasNote: false },
+  { id: 'L33', name: 'Cold Email Replies', type: 'number', category: 'leadgen', group: 'Cold Emailing', hasTarget: true, hasNote: false },
+  { id: 'L34', name: 'Cold Email Reply Rate', type: 'auto', category: 'leadgen', group: 'Cold Emailing', autoFormula: 'L33/L32*100', dependsOn: ['L33','L32'], hasTarget: false, hasNote: false, unit: '%' },
+  { id: 'L35', name: 'Cold Email Positive Replies', type: 'number', category: 'leadgen', group: 'Cold Emailing', hasTarget: true, hasNote: false },
+  { id: 'L36', name: 'Cold Email Positive Reply Rate', type: 'auto', category: 'leadgen', group: 'Cold Emailing', autoFormula: 'L35/L33*100', dependsOn: ['L35','L33'], hasTarget: false, hasNote: false, unit: '%' },
+  { id: 'L37', name: 'Cold Email Replied with OOO', type: 'number', category: 'leadgen', group: 'Cold Emailing', hasTarget: true, hasNote: false },
+  { id: 'L38', name: 'Cold Email Meetings Booked', type: 'number', category: 'leadgen', group: 'Cold Emailing', hasTarget: true, hasNote: false },
   // Aha Moments
   { id: 'L31', name: 'Lead Gen Aha Moments', type: 'number', category: 'leadgen', group: 'Aha Moments', hasTarget: true, hasNote: true },
   // Qualitative

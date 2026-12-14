@@ -224,7 +224,7 @@ export function formatDashboardValue(val: number | null, metricId: string): stri
   if (val === 0) return '0'     // explicitly entered as 0
   
   // Percentage metrics
-  const pctMetrics = ['L12','L14','L17','L18','L21','L26','L30','L34','L05', 'C05']
+  const pctMetrics = ['L12','L14','L17','L18','L21','L26','L34','L36','L05', 'C05']
   if (pctMetrics.includes(metricId)) {
     return Number(val).toFixed(1) + '%'
   }
