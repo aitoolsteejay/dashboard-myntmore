@@ -2347,7 +2347,9 @@ export function DashboardPage() {
 
                                   {/* Client Cold Emailing */}
                                   {(() => {
-                                    const coldEmailMetrics = LEADGEN_METRICS.filter(m => m.group === 'Cold Emailing')
+                                    const allColdEmailMetrics = LEADGEN_METRICS.filter(m => m.group === 'Cold Emailing')
+                                    const activeLeadgenList = activeMetricsFor(client.id, 'leadgen').filter(m => m.group === 'Cold Emailing')
+                                    const coldEmailMetrics = activeLeadgenList.length > 0 ? activeLeadgenList : allColdEmailMetrics
                                     const coldIds = new Set(coldEmailMetrics.map(m => m.id))
                                     const clientHighList = highScores.filter(h => h.client_id === client.id)
                                     const hasColdEmailData = coldEmailMetrics.some(m =>
@@ -2358,7 +2360,7 @@ export function DashboardPage() {
                                       clientTargets.some(t => coldIds.has(t.metric_id)) ||
                                       clientMonthlyTargets.some(t => coldIds.has(t.metric_id)) ||
                                       clientHighList.some(h => coldIds.has(h.metric_id))
-                                    if (!hasColdEmailData) return null
+                                    if (!isServiceEnabled(client.id, 'leadgen') && !hasColdEmailData) return null
                                     return (
                                       <div className="space-y-4">
                                         <BlockHeader id={`${client.id}:cold_email`} title="Cold Emailing" icon={Mail} />
