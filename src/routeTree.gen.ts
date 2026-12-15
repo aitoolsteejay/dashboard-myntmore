@@ -17,6 +17,7 @@ import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DataEntryRouteImport } from './routes/data-entry'
 import { Route as FinanceRouteImport } from './routes/finance'
+import { Route as GrowthInitiativesRouteImport } from './routes/growth-initiatives'
 import { Route as HighScoresRouteImport } from './routes/high-scores'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MmContentRouteImport } from './routes/mm-content'
@@ -70,6 +71,11 @@ const DataEntryRoute = DataEntryRouteImport.update({
 const FinanceRoute = FinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GrowthInitiativesRoute = GrowthInitiativesRouteImport.update({
+  id: '/growth-initiatives',
+  path: '/growth-initiatives',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HighScoresRoute = HighScoresRouteImport.update({
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/data-entry': typeof DataEntryRoute
   '/finance': typeof FinanceRoute
+  '/growth-initiatives': typeof GrowthInitiativesRoute
   '/high-scores': typeof HighScoresRoute
   '/login': typeof LoginRoute
   '/mm-content': typeof MmContentRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/data-entry': typeof DataEntryRoute
   '/finance': typeof FinanceRoute
+  '/growth-initiatives': typeof GrowthInitiativesRoute
   '/high-scores': typeof HighScoresRoute
   '/login': typeof LoginRoute
   '/mm-content': typeof MmContentRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/data-entry': typeof DataEntryRoute
   '/finance': typeof FinanceRoute
+  '/growth-initiatives': typeof GrowthInitiativesRoute
   '/high-scores': typeof HighScoresRoute
   '/login': typeof LoginRoute
   '/mm-content': typeof MmContentRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/data-entry'
     | '/finance'
+    | '/growth-initiatives'
     | '/high-scores'
     | '/login'
     | '/mm-content'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/data-entry'
     | '/finance'
+    | '/growth-initiatives'
     | '/high-scores'
     | '/login'
     | '/mm-content'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/data-entry'
     | '/finance'
+    | '/growth-initiatives'
     | '/high-scores'
     | '/login'
     | '/mm-content'
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   DataEntryRoute: typeof DataEntryRoute
   FinanceRoute: typeof FinanceRoute
+  GrowthInitiativesRoute: typeof GrowthInitiativesRoute
   HighScoresRoute: typeof HighScoresRoute
   LoginRoute: typeof LoginRoute
   MmContentRoute: typeof MmContentRoute
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/finance'
       preLoaderRoute: typeof FinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/growth-initiatives': {
+      id: '/growth-initiatives'
+      path: '/growth-initiatives'
+      fullPath: '/growth-initiatives'
+      preLoaderRoute: typeof GrowthInitiativesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/high-scores': {
@@ -496,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   DataEntryRoute: DataEntryRoute,
   FinanceRoute: FinanceRoute,
+  GrowthInitiativesRoute: GrowthInitiativesRoute,
   HighScoresRoute: HighScoresRoute,
   LoginRoute: LoginRoute,
   MmContentRoute: MmContentRoute,

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, Music2, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff, Sparkles } from "lucide-react"
+import { AlertCircle, TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Users, Target, Activity, Instagram, Youtube, Mail, Mic, Music2, ArrowRight, LayoutDashboard, Send, Handshake, IndianRupee, FileText, Star, Globe, Linkedin, ChevronDown, ChevronUp, MessageSquare, Trophy, Search, Pin, PinOff, Sparkles, Rocket } from "lucide-react"
 // Removed lib/notifications import
 import { Gift, Cake, Calendar, Bell, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { getPreviousWeekStart, getWeekLabel, getWeeksInSameMonth, isLastWeekOfMonth } from "@/utils/weekUtils"
 import { CampaignMonthTable } from "../monday/CampaignMonthTable"
 import { EditCampaignModal } from "../monday/EditCampaignModal"
+import { GrowthInitiativesBoard } from "../growth/GrowthInitiativesBoard"
 import { CONTENT_METRICS, LEADGEN_METRICS, ALL_METRICS, Metric } from "@/data/metrics"
 import { orderMetricsByGroup } from "@/utils/metricOrder"
 import { MEETING_TRACKERS, COMPANY_TOTAL_SOURCE_IDS } from "@/data/meetingTrackers"
@@ -2596,6 +2597,14 @@ export function DashboardPage() {
                       </Card>
                     )}
                   </>
+                )}
+              </div>
+
+              {/* SECTION: GROWTH INITIATIVES */}
+              <div className="space-y-4">
+                <SectionHeader title="Growth Initiatives" id="growth-initiatives" icon={Rocket} />
+                {!collapsedSections.has('growth-initiatives') && (
+                  <GrowthInitiativesBoard compact externalProfiles={profiles} />
                 )}
               </div>
 

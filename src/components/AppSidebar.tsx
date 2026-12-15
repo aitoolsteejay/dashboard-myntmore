@@ -13,6 +13,7 @@ import {
   Trophy,
   Medal,
   ArrowLeftRight,
+  Rocket,
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,7 +35,10 @@ import { toast } from "sonner";
 const groups = [
   {
     label: "Overview",
-    items: [{ to: "/dashboard", label: "Dashboard", icon: Home, adminOnly: false }],
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: Home, adminOnly: false },
+      { to: "/growth-initiatives", label: "Growth Initiatives", icon: Rocket, adminOnly: false },
+    ],
   },
   {
     label: "Client work",

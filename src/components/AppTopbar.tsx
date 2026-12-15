@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, CalendarDays, CheckSquare, Home, Medal, PenSquare, Plus, Search, Settings, Trophy, Users } from "lucide-react";
+import { Bell, CalendarDays, CheckSquare, Home, Medal, PenSquare, Plus, Rocket, Search, Settings, Trophy, Users } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 const destinations = [
   { label: "Dashboard", to: "/dashboard", icon: Home },
+  { label: "Growth Initiatives", to: "/growth-initiatives", icon: Rocket },
   { label: "Clients", to: "/clients", icon: Users },
   { label: "Data Entry", to: "/data-entry", icon: PenSquare },
   { label: "Actionables", to: "/actionables", icon: CheckSquare },
@@ -107,6 +108,7 @@ export function AppTopbar({ pageLabel }: { pageLabel: string }) {
           <DropdownMenuTrigger asChild><Button size="sm" className="bg-gold font-black text-black hover:bg-gold/90"><Plus className="mr-1 h-4 w-4" /><span className="hidden md:inline">Quick add</span></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild><Link to="/data-entry"><PenSquare className="mr-2 h-4 w-4" />Enter weekly data</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/growth-initiatives"><Rocket className="mr-2 h-4 w-4" />Add a growth initiative</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/actionables"><CheckSquare className="mr-2 h-4 w-4" />Add an actionable</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/clients"><Users className="mr-2 h-4 w-4" />Open client workspace</Link></DropdownMenuItem>
           </DropdownMenuContent>

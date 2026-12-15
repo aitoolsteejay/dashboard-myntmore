@@ -122,7 +122,8 @@ function AppLayout() {
   }
 
   const pageLabel = path.startsWith('/clients') ? 'Client workspace'
-    : path.startsWith('/data-entry') ? 'Data entry'
+    : path.startsWith('/growth-initiatives') ? 'Growth initiatives'
+      : path.startsWith('/data-entry') ? 'Data entry'
       : path.startsWith('/actionables') ? 'Actionables'
         : path.startsWith('/monthly-targets') ? 'Monthly targets'
           : path.startsWith('/client-leaderboard') ? 'Client leaderboard'
