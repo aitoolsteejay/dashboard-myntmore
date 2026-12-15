@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  Calendar as CalendarIcon,
   CheckCircle2,
+  ChevronDown,
   CircleDot,
   Clock3,
   Edit2,
@@ -13,21 +15,25 @@ import {
   Search,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { sortAlphabetically } from "@/utils/sort";
+import { getTodayIST } from "@/utils/dateUtils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import type { GrowthInitiative, Profile } from "@/types";
 
 export type InitiativeStage = "todo" | "in_progress" | "complete";
@@ -36,17 +42,21 @@ export type TeamProfileOption = Pick<Profile, "id" | "full_name">;
 
 type FormState = {
   title: string;
+  startDate: string | null;
+  dueDate: string | null;
   statusNote: string;
   stage: InitiativeStage;
-  ownerId: string;
+  assigneeIds: string[];
   priority: InitiativePriority;
 };
 
 const EMPTY_FORM: FormState = {
   title: "",
+  startDate: null,
+  dueDate: null,
   statusNote: "",
   stage: "todo",
-  ownerId: "unassigned",
+  assigneeIds: [],
   priority: "medium",
 };
 
@@ -135,6 +145,300 @@ function getAssigneeBadgeClass(name: string | null | undefined) {
   return ASSIGNEE_PALETTES[hash % ASSIGNEE_PALETTES.length];
 }
 
+function toDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function fromDateKey(value: string | null | undefined): Date | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  return new Date(`${value}T00:00:00`);
+}
+
+function formatDateLabel(value: string | null | undefined): string {
+  if (!value) return "";
+  const parsed = fromDateKey(value);
+  if (!parsed) return value;
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function parseDates(raw: string | null | undefined): { startDate: string | null; dueDate: string | null } {
+  if (!raw) return { startDate: null, dueDate: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return {
+        startDate: typeof parsed.startDate === "string" && parsed.startDate ? parsed.startDate : null,
+        dueDate: typeof parsed.dueDate === "string" && parsed.dueDate ? parsed.dueDate : null,
+      };
+    }
+  } catch {
+    // Legacy plain text in estimated_effort is ignored cleanly
+  }
+  return { startDate: null, dueDate: null };
+}
+
+function serializeDates(startDate: string | null, dueDate: string | null): string | null {
+  if (!startDate && !dueDate) return null;
+  return JSON.stringify({ startDate: startDate || null, dueDate: dueDate || null });
+}
+
+function parseAssigneeIds(row: Pick<GrowthInitiative, "category" | "owner_id">): string[] {
+  const ids: string[] = [];
+  if (row.category) {
+    try {
+      const parsed = JSON.parse(row.category);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === "string" && item && !ids.includes(item)) ids.push(item);
+        }
+      }
+    } catch {
+      // Legacy non-JSON category value ignored
+    }
+  }
+  if (ids.length === 0 && row.owner_id) {
+    ids.push(row.owner_id);
+  }
+  return ids;
+}
+
+function serializeAssigneeIds(ids: string[]): { owner_id: string | null; category: string | null } {
+  const clean = Array.from(new Set(ids.filter(Boolean)));
+  return {
+    owner_id: clean[0] ?? null,
+    category: clean.length > 0 ? JSON.stringify(clean) : null,
+  };
+}
+
+function DatePickerCell({
+  value,
+  onChange,
+  placeholder = "Select date",
+  overdue = false,
+  className,
+}: {
+  value: string | null;
+  onChange: (next: string | null) => void;
+  placeholder?: string;
+  overdue?: boolean;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedDate = fromDateKey(value);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(
+            "h-8 w-full justify-start gap-1.5 px-2.5 text-left text-xs font-medium shadow-none",
+            !value && "text-muted-foreground",
+            overdue && "border-red-200 bg-red-50/70 font-bold text-red-700 hover:bg-red-50",
+            className,
+          )}
+        >
+          <CalendarIcon className={cn("h-3.5 w-3.5 shrink-0", overdue ? "text-red-600" : "text-muted-foreground")} />
+          <span className="truncate">{value ? formatDateLabel(value) : placeholder}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={selectedDate}
+          onSelect={(date) => {
+            onChange(date ? toDateKey(date) : null);
+            setOpen(false);
+          }}
+          initialFocus
+        />
+        {value && (
+          <div className="border-t p-2 text-right">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <X className="mr-1 h-3 w-3" /> Clear date
+            </Button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function StatusCalendarInput({
+  value,
+  onChange,
+  onCommit,
+  onCancel,
+  placeholder = "e.g. 22 Dec 2026 or update",
+  autoFocus = false,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  onCommit?: (nextOverride?: string) => void;
+  onCancel?: () => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+}) {
+  const [calOpen, setCalOpen] = useState(false);
+
+  return (
+    <div className="relative flex items-center">
+      <Input
+        autoFocus={autoFocus}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => {
+          if (!calOpen) onCommit?.();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onCommit?.();
+          if (e.key === "Escape") onCancel?.();
+        }}
+        placeholder={placeholder}
+        className="h-8 bg-background pr-8 text-xs"
+      />
+      <Popover open={calOpen} onOpenChange={setCalOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            title="Pick date from calendar"
+            aria-label="Pick status date from calendar"
+            onMouseDown={(e) => e.preventDefault()}
+            className="absolute right-1.5 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <CalendarIcon className="h-3.5 w-3.5" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          <Calendar
+            mode="single"
+            onSelect={(date) => {
+              if (!date) return;
+              const formatted = formatDateLabel(toDateKey(date));
+              onChange(formatted);
+              setCalOpen(false);
+              onCommit?.(formatted);
+            }}
+            initialFocus
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function MultiAssigneePicker({
+  selectedIds,
+  profiles,
+  profileNameMap,
+  onChange,
+  fullWidth = false,
+}: {
+  selectedIds: string[];
+  profiles: TeamProfileOption[];
+  profileNameMap: Map<string, string>;
+  onChange: (nextIds: string[]) => void;
+  fullWidth?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const toggleId = (id: string) => {
+    const next = selectedIds.includes(id)
+      ? selectedIds.filter((item) => item !== id)
+      : [...selectedIds, id];
+    onChange(next);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-expanded={open}
+          className={cn(
+            "flex min-h-8 items-center justify-between gap-1.5 rounded-lg border bg-background px-2 py-1 text-left text-xs transition-colors hover:bg-muted/40",
+            fullWidth ? "w-full" : "w-[210px]",
+          )}
+        >
+          <div className="flex flex-1 flex-wrap items-center gap-1">
+            {selectedIds.length === 0 ? (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <UserRound className="h-3 w-3 opacity-70" />
+                Unassigned
+              </span>
+            ) : (
+              selectedIds.map((id) => {
+                const name = profileNameMap.get(id) || "Unknown";
+                return (
+                  <span
+                    key={id}
+                    className={cn(
+                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none",
+                      getAssigneeBadgeClass(name),
+                    )}
+                  >
+                    {name}
+                  </span>
+                );
+              })
+            )}
+          </div>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-60 p-2" align="start">
+        <div className="mb-1.5 flex items-center justify-between px-1">
+          <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+            Select Assignees ({selectedIds.length})
+          </span>
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="max-h-60 space-y-0.5 overflow-y-auto">
+          {profiles.map((profile) => {
+            const checked = selectedIds.includes(profile.id);
+            return (
+              <label
+                key={profile.id}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
+              >
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={() => toggleId(profile.id)}
+                />
+                <span className="flex-1 truncate font-medium">{profile.full_name}</span>
+              </label>
+            );
+          })}
+          {profiles.length === 0 && (
+            <p className="px-2 py-3 text-center text-xs text-muted-foreground">No team members found.</p>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function SummaryStat({
   label,
   value,
@@ -193,6 +497,8 @@ export function GrowthInitiativesBoard({
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
+
+  const todayIST = useMemo(() => getTodayIST(), []);
 
   const fetchInitiativesAndProfiles = async () => {
     setLoading(true);
@@ -267,17 +573,22 @@ export function GrowthInitiativesBoard({
       .filter((item) => {
         const stage = normalizeStage(item.status);
         const priority = normalizePriority(item.estimated_impact);
-        const ownerName = item.owner_id ? profileNameMap.get(item.owner_id) || "" : "";
+        const assigneeIds = parseAssigneeIds(item);
+        const ownerNames = assigneeIds.map((id) => profileNameMap.get(id) || "").join(" ");
 
         if (stageFilter !== "all" && stage !== stageFilter) return false;
         if (priorityFilter !== "all" && priority !== priorityFilter) return false;
-        if (assigneeFilter === "unassigned" && item.owner_id) return false;
-        if (assigneeFilter !== "all" && assigneeFilter !== "unassigned" && item.owner_id !== assigneeFilter) {
+        if (assigneeFilter === "unassigned" && assigneeIds.length > 0) return false;
+        if (
+          assigneeFilter !== "all" &&
+          assigneeFilter !== "unassigned" &&
+          !assigneeIds.includes(assigneeFilter)
+        ) {
           return false;
         }
         if (
           query &&
-          !`${item.title} ${item.description || ""} ${ownerName}`.toLowerCase().includes(query)
+          !`${item.title} ${item.description || ""} ${ownerNames}`.toLowerCase().includes(query)
         ) {
           return false;
         }
@@ -295,7 +606,12 @@ export function GrowthInitiativesBoard({
 
   const updateRowFields = async (
     id: string,
-    patch: Partial<Pick<GrowthInitiative, "title" | "description" | "status" | "owner_id" | "estimated_impact">>,
+    patch: Partial<
+      Pick<
+        GrowthInitiative,
+        "title" | "description" | "status" | "owner_id" | "category" | "estimated_effort" | "estimated_impact"
+      >
+    >,
     successMessage?: string,
   ) => {
     const previous = items.find((item) => item.id === id);
@@ -334,6 +650,7 @@ export function GrowthInitiativesBoard({
       return false;
     }
 
+    const { owner_id, category } = serializeAssigneeIds(form.assigneeIds);
     setCreating(true);
     const { data, error } = await supabase
       .from("growth_initiatives")
@@ -341,7 +658,9 @@ export function GrowthInitiativesBoard({
         title: trimmedTitle,
         description: form.statusNote.trim() || null,
         status: form.stage,
-        owner_id: form.ownerId === "unassigned" ? null : form.ownerId,
+        owner_id,
+        category,
+        estimated_effort: serializeDates(form.startDate, form.dueDate),
         estimated_impact: form.priority,
         created_by: user?.id || null,
       })
@@ -378,13 +697,16 @@ export function GrowthInitiativesBoard({
         toast.error("Please enter an initiative name.");
         return;
       }
+      const { owner_id, category } = serializeAssigneeIds(modalForm.assigneeIds);
       await updateRowFields(
         editingItem.id,
         {
           title: trimmedTitle,
           description: modalForm.statusNote.trim() || null,
           status: modalForm.stage,
-          owner_id: modalForm.ownerId === "unassigned" ? null : modalForm.ownerId,
+          owner_id,
+          category,
+          estimated_effort: serializeDates(modalForm.startDate, modalForm.dueDate),
           estimated_impact: modalForm.priority,
         },
         "Initiative updated",
@@ -415,12 +737,15 @@ export function GrowthInitiativesBoard({
   };
 
   const openEditModal = (item: GrowthInitiative) => {
+    const dates = parseDates(item.estimated_effort);
     setEditingItem(item);
     setModalForm({
       title: item.title,
+      startDate: dates.startDate,
+      dueDate: dates.dueDate,
       statusNote: item.description || "",
       stage: normalizeStage(item.status),
-      ownerId: item.owner_id || "unassigned",
+      assigneeIds: parseAssigneeIds(item),
       priority: normalizePriority(item.estimated_impact),
     });
     setModalOpen(true);
@@ -437,9 +762,15 @@ export function GrowthInitiativesBoard({
     setCellDraft(field === "title" ? item.title : item.description || "");
   };
 
-  const commitCellEdit = async (item: GrowthInitiative, field: "title" | "description") => {
-    if (!editingCell || editingCell.id !== item.id || editingCell.field !== field) return;
-    const nextVal = cellDraft.trim();
+  const commitCellEdit = async (
+    item: GrowthInitiative,
+    field: "title" | "description",
+    overrideVal?: string,
+  ) => {
+    if (overrideVal === undefined && (!editingCell || editingCell.id !== item.id || editingCell.field !== field)) {
+      return;
+    }
+    const nextVal = (overrideVal !== undefined ? overrideVal : cellDraft).trim();
     setEditingCell(null);
 
     if (field === "title") {
@@ -579,19 +910,25 @@ export function GrowthInitiativesBoard({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="min-w-[240px] text-[10px] font-black uppercase tracking-widest">
+                <TableHead className="min-w-[220px] text-[10px] font-black uppercase tracking-widest">
                   Initiative
                 </TableHead>
-                <TableHead className="min-w-[160px] text-[10px] font-black uppercase tracking-widest">
+                <TableHead className="w-[145px] text-[10px] font-black uppercase tracking-widest">
+                  Start Date
+                </TableHead>
+                <TableHead className="w-[145px] text-[10px] font-black uppercase tracking-widest">
+                  Due Date
+                </TableHead>
+                <TableHead className="min-w-[175px] text-[10px] font-black uppercase tracking-widest">
                   Status
                 </TableHead>
-                <TableHead className="w-[160px] text-[10px] font-black uppercase tracking-widest">
+                <TableHead className="w-[145px] text-[10px] font-black uppercase tracking-widest">
                   Stage
                 </TableHead>
-                <TableHead className="w-[190px] text-[10px] font-black uppercase tracking-widest">
+                <TableHead className="min-w-[210px] text-[10px] font-black uppercase tracking-widest">
                   Assignee
                 </TableHead>
-                <TableHead className="w-[130px] text-[10px] font-black uppercase tracking-widest">
+                <TableHead className="w-[120px] text-[10px] font-black uppercase tracking-widest">
                   Priority
                 </TableHead>
                 <TableHead className="w-[90px] text-right text-[10px] font-black uppercase tracking-widest">
@@ -609,19 +946,34 @@ export function GrowthInitiativesBoard({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") handleQuickCreate();
                       }}
-                      placeholder="New initiative (e.g. Video Editor)..."
+                      placeholder="New initiative..."
                       className="h-8 bg-background text-xs font-semibold"
                     />
                   </TableCell>
                   <TableCell>
-                    <Input
+                    <DatePickerCell
+                      value={quickForm.startDate}
+                      onChange={(startDate) => setQuickForm((f) => ({ ...f, startDate }))}
+                      placeholder="Start date"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <DatePickerCell
+                      value={quickForm.dueDate}
+                      onChange={(dueDate) => setQuickForm((f) => ({ ...f, dueDate }))}
+                      placeholder="Due date"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <StatusCalendarInput
                       value={quickForm.statusNote}
-                      onChange={(e) => setQuickForm((f) => ({ ...f, statusNote: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleQuickCreate();
+                      onChange={(statusNote) => setQuickForm((f) => ({ ...f, statusNote }))}
+                      onCommit={(override) => {
+                        if (override !== undefined) {
+                          setQuickForm((f) => ({ ...f, statusNote: override }));
+                        }
                       }}
-                      placeholder="e.g. 15th May / Waiting on brief"
-                      className="h-8 bg-background text-xs"
+                      placeholder="Status or date..."
                     />
                   </TableCell>
                   <TableCell>
@@ -631,7 +983,7 @@ export function GrowthInitiativesBoard({
                     >
                       <SelectTrigger
                         className={cn(
-                          "h-8 w-[140px] rounded-full text-xs font-bold",
+                          "h-8 w-[135px] rounded-full text-xs font-bold",
                           getStageMeta(quickForm.stage).pillClass,
                         )}
                       >
@@ -647,22 +999,12 @@ export function GrowthInitiativesBoard({
                     </Select>
                   </TableCell>
                   <TableCell>
-                    <Select
-                      value={quickForm.ownerId}
-                      onValueChange={(value) => setQuickForm((f) => ({ ...f, ownerId: value }))}
-                    >
-                      <SelectTrigger className="h-8 w-[170px] rounded-full bg-background text-xs font-semibold">
-                        <SelectValue placeholder="Assignee" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="unassigned">Unassigned</SelectItem>
-                        {profiles.map((profile) => (
-                          <SelectItem key={profile.id} value={profile.id}>
-                            {profile.full_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <MultiAssigneePicker
+                      selectedIds={quickForm.assigneeIds}
+                      profiles={profiles}
+                      profileNameMap={profileNameMap}
+                      onChange={(assigneeIds) => setQuickForm((f) => ({ ...f, assigneeIds }))}
+                    />
                   </TableCell>
                   <TableCell>
                     <Select
@@ -702,14 +1044,14 @@ export function GrowthInitiativesBoard({
 
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
                     <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-gold" />
                     Loading growth initiatives...
                   </TableCell>
                 </TableRow>
               ) : filteredItems.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-12 text-center">
+                  <TableCell colSpan={8} className="py-12 text-center">
                     <Rocket className="mx-auto mb-2 h-8 w-8 text-muted-foreground/30" />
                     <p className="text-sm font-bold text-muted-foreground">
                       {items.length === 0
@@ -726,7 +1068,11 @@ export function GrowthInitiativesBoard({
                 filteredItems.map((item) => {
                   const stageMeta = getStageMeta(item.status);
                   const priorityMeta = getPriorityMeta(item.estimated_impact);
-                  const assigneeName = item.owner_id ? profileNameMap.get(item.owner_id) || "Unknown" : null;
+                  const dates = parseDates(item.estimated_effort);
+                  const assigneeIds = parseAssigneeIds(item);
+                  const isOverdue = Boolean(
+                    dates.dueDate && stageMeta.value !== "complete" && dates.dueDate < todayIST,
+                  );
                   const isSaving = savingIds.has(item.id);
                   const isEditingTitle = editingCell?.id === item.id && editingCell.field === "title";
                   const isEditingDesc = editingCell?.id === item.id && editingCell.field === "description";
@@ -759,33 +1105,79 @@ export function GrowthInitiativesBoard({
                         )}
                       </TableCell>
 
-                      {/* Status (text / date / notes) */}
+                      {/* Start Date */}
+                      <TableCell className="align-middle">
+                        <DatePickerCell
+                          value={dates.startDate}
+                          placeholder="Start date"
+                          onChange={(startDate) =>
+                            updateRowFields(item.id, {
+                              estimated_effort: serializeDates(startDate, dates.dueDate),
+                            })
+                          }
+                        />
+                      </TableCell>
+
+                      {/* Due Date */}
+                      <TableCell className="align-middle">
+                        <DatePickerCell
+                          value={dates.dueDate}
+                          placeholder="Due date"
+                          overdue={isOverdue}
+                          onChange={(dueDate) =>
+                            updateRowFields(item.id, {
+                              estimated_effort: serializeDates(dates.startDate, dueDate),
+                            })
+                          }
+                        />
+                      </TableCell>
+
+                      {/* Status (text or calendar date) */}
                       <TableCell className="align-middle">
                         {isEditingDesc ? (
-                          <Input
+                          <StatusCalendarInput
                             autoFocus
                             value={cellDraft}
-                            onChange={(e) => setCellDraft(e.target.value)}
-                            onBlur={() => commitCellEdit(item, "description")}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") commitCellEdit(item, "description");
-                              if (e.key === "Escape") setEditingCell(null);
-                            }}
-                            placeholder="e.g. 3rd May / update"
-                            className="h-8 text-xs"
+                            onChange={setCellDraft}
+                            onCommit={(override) => commitCellEdit(item, "description", override)}
+                            onCancel={() => setEditingCell(null)}
                           />
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => startCellEdit(item, "description")}
-                            title="Click to edit status"
-                            className={cn(
-                              "w-full rounded px-1.5 py-1 text-left text-xs transition-colors hover:bg-muted/60",
-                              item.description ? "font-medium text-foreground" : "italic text-muted-foreground/70",
-                            )}
-                          >
-                            {item.description || "Click to add status..."}
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startCellEdit(item, "description")}
+                              title="Click to edit status"
+                              className={cn(
+                                "min-w-0 flex-1 rounded px-1.5 py-1 text-left text-xs transition-colors hover:bg-muted/60",
+                                item.description ? "font-medium text-foreground" : "italic text-muted-foreground/70",
+                              )}
+                            >
+                              {item.description || "Add status..."}
+                            </button>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <button
+                                  type="button"
+                                  title="Pick status date from calendar"
+                                  aria-label={`Pick status date for ${item.title}`}
+                                  className="shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground"
+                                >
+                                  <CalendarIcon className="h-3.5 w-3.5" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                  mode="single"
+                                  onSelect={(date) => {
+                                    if (!date) return;
+                                    updateRowFields(item.id, { description: formatDateLabel(toDateKey(date)) });
+                                  }}
+                                  initialFocus
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          </div>
                         )}
                       </TableCell>
 
@@ -797,7 +1189,7 @@ export function GrowthInitiativesBoard({
                         >
                           <SelectTrigger
                             className={cn(
-                              "h-8 w-[140px] rounded-full border text-xs font-bold shadow-none",
+                              "h-8 w-[135px] rounded-full border text-xs font-bold shadow-none",
                               stageMeta.pillClass,
                             )}
                           >
@@ -813,34 +1205,14 @@ export function GrowthInitiativesBoard({
                         </Select>
                       </TableCell>
 
-                      {/* Assignee dropdown */}
+                      {/* Multi-Assignee dropdown */}
                       <TableCell className="align-middle">
-                        <Select
-                          value={item.owner_id || "unassigned"}
-                          onValueChange={(value) =>
-                            updateRowFields(item.id, { owner_id: value === "unassigned" ? null : value })
-                          }
-                        >
-                          <SelectTrigger
-                            className={cn(
-                              "h-8 w-[170px] rounded-full border text-xs font-semibold shadow-none",
-                              getAssigneeBadgeClass(assigneeName),
-                            )}
-                          >
-                            <span className="flex items-center gap-1.5 truncate">
-                              <UserRound className="h-3 w-3 shrink-0 opacity-70" />
-                              <SelectValue placeholder="Unassigned" />
-                            </span>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="unassigned">Unassigned</SelectItem>
-                            {profiles.map((profile) => (
-                              <SelectItem key={profile.id} value={profile.id}>
-                                {profile.full_name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <MultiAssigneePicker
+                          selectedIds={assigneeIds}
+                          profiles={profiles}
+                          profileNameMap={profileNameMap}
+                          onChange={(nextIds) => updateRowFields(item.id, serializeAssigneeIds(nextIds))}
+                        />
                       </TableCell>
 
                       {/* Priority dropdown */}
@@ -910,7 +1282,7 @@ export function GrowthInitiativesBoard({
           if (!open) setEditingItem(null);
         }}
       >
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[540px]">
           <DialogHeader>
             <DialogTitle className="font-black">
               {editingItem ? "Edit Growth Initiative" : "Add Growth Initiative"}
@@ -923,22 +1295,44 @@ export function GrowthInitiativesBoard({
                 id="gi-title"
                 value={modalForm.title}
                 onChange={(e) => setModalForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. Video Editor, Figure Proxy, Notion landing page"
+                placeholder="e.g. Try Clay, Video Editor, Notion landing page"
               />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Start Date</Label>
+                <DatePickerCell
+                  value={modalForm.startDate}
+                  onChange={(startDate) => setModalForm((f) => ({ ...f, startDate }))}
+                  placeholder="Pick start date"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Due Date</Label>
+                <DatePickerCell
+                  value={modalForm.dueDate}
+                  onChange={(dueDate) => setModalForm((f) => ({ ...f, dueDate }))}
+                  placeholder="Pick due date"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="gi-status-note">Status / Target Date</Label>
-              <Textarea
-                id="gi-status-note"
-                rows={2}
+              <Label>Status (type or pick date from calendar)</Label>
+              <StatusCalendarInput
                 value={modalForm.statusNote}
-                onChange={(e) => setModalForm((f) => ({ ...f, statusNote: e.target.value }))}
-                placeholder="e.g. 15th May, Waiting on vendor approval..."
+                onChange={(statusNote) => setModalForm((f) => ({ ...f, statusNote }))}
+                onCommit={(override) => {
+                  if (override !== undefined) {
+                    setModalForm((f) => ({ ...f, statusNote: override }));
+                  }
+                }}
+                placeholder="e.g. 22 Dec 2026 or Waiting on vendor..."
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Stage</Label>
                 <Select
@@ -952,26 +1346,6 @@ export function GrowthInitiativesBoard({
                     {STAGE_OPTIONS.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Assignee</Label>
-                <Select
-                  value={modalForm.ownerId}
-                  onValueChange={(value) => setModalForm((f) => ({ ...f, ownerId: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Unassigned" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unassigned">Unassigned</SelectItem>
-                    {profiles.map((profile) => (
-                      <SelectItem key={profile.id} value={profile.id}>
-                        {profile.full_name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -996,6 +1370,17 @@ export function GrowthInitiativesBoard({
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Assignees (select one or more)</Label>
+              <MultiAssigneePicker
+                fullWidth
+                selectedIds={modalForm.assigneeIds}
+                profiles={profiles}
+                profileNameMap={profileNameMap}
+                onChange={(assigneeIds) => setModalForm((f) => ({ ...f, assigneeIds }))}
+              />
             </div>
           </div>
           <DialogFooter>
