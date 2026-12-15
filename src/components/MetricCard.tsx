@@ -54,8 +54,10 @@ export function MetricCard({
       : (typeof scalarValue === 'number' || typeof scalarValue === 'string' ? scalarValue : 0)
   const safePreviousValue = readMetricScalar(previousValue)
 
-  const achievement = (target && typeof safeValue === 'number')
-    ? Math.round((safeValue / target) * 100)
+  const isColdEmailCard = metric.group === 'Cold Emailing'
+  const effectiveTarget = target && target > 0 ? target : (isColdEmailCard ? weeklyTarget : undefined)
+  const achievement = (effectiveTarget && typeof safeValue === 'number')
+    ? Math.round((safeValue / effectiveTarget) * 100)
     : null
 
   const deltaFormat = (typeof safeValue === 'number' && typeof safePreviousValue === 'number')
@@ -167,23 +169,32 @@ export function MetricCard({
           {metric.hasTarget && (
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground uppercase font-bold">Target</Label>
-              <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                Target: {target !== null && target !== undefined && target > 0
-                  ? <span style={{ color: '#000', fontWeight: '600' }}>{target}</span>
-                  : <span style={{ color: '#ccc' }}>No target set</span>
-                }
-              </div>
+              {(() => {
+                const headerTarget = isColdEmailCard
+                  ? (monthlyTarget ?? (target && target > 0 ? target : null))
+                  : (target !== null && target !== undefined && target > 0 ? target : null)
+                return (
+                  <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
+                    Target: {headerTarget !== null
+                      ? <span style={{ color: '#000', fontWeight: '600' }}>{headerTarget.toLocaleString('en-IN')}</span>
+                      : <span style={{ color: '#ccc' }}>No target set</span>
+                    }
+                  </div>
+                )
+              })()}
               <div style={{ fontSize: '12px', color: '#999', marginTop: '6px', display: 'flex', gap: '16px' }}>
                 <span>
                   W.Target: {weeklyTarget
-                    ? <strong style={{ color: '#000' }}>{weeklyTarget}</strong>
+                    ? <strong style={{ color: '#000' }}>{weeklyTarget.toLocaleString('en-IN')}</strong>
                     : <span style={{ color: '#ccc' }}>-</span>}
                 </span>
-                <span>
-                  M.Target: {monthlyTarget
-                    ? <strong style={{ color: '#000' }}>{monthlyTarget}</strong>
-                    : <span style={{ color: '#ccc' }}>-</span>}
-                </span>
+                {!isColdEmailCard && (
+                  <span>
+                    M.Target: {monthlyTarget
+                      ? <strong style={{ color: '#000' }}>{monthlyTarget.toLocaleString('en-IN')}</strong>
+                      : <span style={{ color: '#ccc' }}>-</span>}
+                  </span>
+                )}
               </div>
             </div>
           )}

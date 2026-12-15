@@ -1713,12 +1713,13 @@ export function DataEntryPage() {
       // flight — an older, slower response must never overwrite a newer selection.
       if (isStale()) return
 
+      const currentClient = clients.find(c => c.id === selectedClientId) ?? null
       const wMap: Record<string, number> = {}
       const mMap: Record<string, number> = {}
       effective.all.forEach(m => {
-        const w = findTarget(wTargets ?? [], m.id, selectedWeek)
+        const w = findTarget(wTargets ?? [], m.id, selectedWeek, currentClient)
         if (w !== null) wMap[m.id] = w
-        const mo = findTarget(mTargets ?? [], m.id, month)
+        const mo = findTarget(mTargets ?? [], m.id, month, currentClient)
         if (mo !== null) mMap[m.id] = mo
       })
 

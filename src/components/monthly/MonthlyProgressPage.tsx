@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth'
 import { ALL_METRICS } from '@/data/metrics'
 import { readNum, calcRateCapped } from '@/utils/readMetric'
 import { buildWeekMetrics } from '@/utils/metricCalculations'
-import { findTarget } from '@/utils/targets'
+import { findTarget, isColdEmailTargetClient } from '@/utils/targets'
 import { RATE_DEPENDENCIES } from '@/utils/rateAggregation'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, ChevronDown, Target, TrendingUp, AlertTriangle, CheckCircle2, Minus, ExternalLink } from 'lucide-react'
@@ -207,7 +207,7 @@ export function MonthlyProgressPage() {
 
   // Fetch clients once
   useEffect(() => {
-    supabase.from('clients').select('id, name').eq('status', 'active').order('name')
+    supabase.from('clients').select('id, name, company').eq('status', 'active').order('name')
       .then(({ data, error }) => {
         if (error) {
           toast.error(`Could not load clients: ${error.message}`)
@@ -247,10 +247,16 @@ export function MonthlyProgressPage() {
       // Most months have no target row of their own — fall back to the most
       // recently set target for each metric rather than treating "not
       // re-entered this month" as "no target."
+      const currentClient = clients.find(c => c.id === selectedClientId) ?? null
       const tMap: Record<string, number> = {}
-      const seenMetricIds = new Set([...(targetRows ?? []).map(t => t.metric_id), 'C45', 'L31'])
+      const seenMetricIds = new Set([
+        ...(targetRows ?? []).map(t => t.metric_id),
+        'C45',
+        'L31',
+        ...(isColdEmailTargetClient(currentClient) ? ['L32'] : []),
+      ])
       seenMetricIds.forEach(metricId => {
-        const value = findTarget(targetRows ?? [], metricId, selectedMonth)
+        const value = findTarget(targetRows ?? [], metricId, selectedMonth, currentClient)
         if (value !== null) tMap[metricId] = value
       })
       setTargets(tMap)

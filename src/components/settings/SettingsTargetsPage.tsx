@@ -14,7 +14,7 @@ import { CompanyMetric, MM_LINKEDIN_METRICS, MM_INSTAGRAM_METRICS, MM_WEBSITE_ME
 import { useEffectiveTjMetrics } from "@/hooks/useEffectiveTjMetrics"
 import { CUMULATIVE_METRIC_IDS, AVERAGED_NUMBER_IDS } from "@/data/metricSemantics"
 import { nowAsIST } from "@/utils/dateUtils"
-import { AHA_MOMENT_METRIC_IDS, DEFAULT_AHA_MONTHLY_TARGET } from "@/utils/targets"
+import { AHA_MOMENT_METRIC_IDS, DEFAULT_AHA_MONTHLY_TARGET, DEFAULT_COLD_EMAIL_MONTHLY_TARGET, DEFAULT_COLD_EMAIL_WEEKLY_TARGET, isColdEmailTargetClient } from "@/utils/targets"
 
 interface TargetRowProps {
   metric: Metric
@@ -23,9 +23,10 @@ interface TargetRowProps {
   mtdActual: number | undefined
   onChange: (metricId: string, value: number) => void
   targetType: 'weekly' | 'monthly'
+  defaultPlaceholder?: string
 }
 
-function TargetRow({ metric, currentTarget, previousTarget, mtdActual, onChange, targetType }: TargetRowProps) {
+function TargetRow({ metric, currentTarget, previousTarget, mtdActual, onChange, targetType, defaultPlaceholder }: TargetRowProps) {
   const achievement = currentTarget && mtdActual !== undefined
     ? Math.round((mtdActual / currentTarget) * 100)
     : null
@@ -48,7 +49,7 @@ function TargetRow({ metric, currentTarget, previousTarget, mtdActual, onChange,
         <input
           type="number"
           value={currentTarget ?? ''}
-          placeholder={targetType === 'monthly' && AHA_MOMENT_METRIC_IDS.has(metric.id) ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-'}
+          placeholder={defaultPlaceholder ?? (targetType === 'monthly' && AHA_MOMENT_METRIC_IDS.has(metric.id) ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-')}
           onChange={(e) => onChange(metric.id, Number(e.target.value))}
           onWheel={(e) => e.currentTarget.blur()}
           style={{
@@ -115,10 +116,11 @@ const COLD_EMAIL_INTERNAL_METRICS = [
   { id: 'SO54', name: 'Positive Reply Rate', auto: true },
   { id: 'SO55', name: 'Replied with OOO', auto: false },
   { id: 'SO56', name: 'Meetings Booked', auto: false },
+  { id: 'SO61', name: 'Targets Achieved - 32000', auto: false },
   { id: 'SO59', name: 'Content Aha Moments', auto: false },
   { id: 'SO60', name: 'Lead Gen Aha Moments', auto: false },
 ]
-const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO56', 'SO59', 'SO60'] // only non-auto ones get targets
+const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO56', 'SO61', 'SO59', 'SO60'] // only non-auto ones get targets
 
 export function SettingsTargetsPage() {
   const { user } = useAuth()
@@ -631,7 +633,12 @@ export function SettingsTargetsPage() {
           {title}
         </th>
       </tr>
-      {metrics.map(m => (
+      {metrics.map(m => {
+        const selectedClient = clients.find(c => c.id === selectedClientId)
+        const coldEmailDefault = m.id === 'L32' && isColdEmailTargetClient(selectedClient)
+          ? String(targetType === 'weekly' ? DEFAULT_COLD_EMAIL_WEEKLY_TARGET : DEFAULT_COLD_EMAIL_MONTHLY_TARGET)
+          : undefined
+        return (
         <TargetRow
           key={m.id}
           metric={m}
@@ -640,8 +647,10 @@ export function SettingsTargetsPage() {
           mtdActual={mtdActuals[m.id]}
           onChange={handleTargetChange}
           targetType={targetType}
+          defaultPlaceholder={coldEmailDefault}
         />
-      ))}
+        )
+      })}
     </>
   )
 
@@ -794,7 +803,13 @@ export function SettingsTargetsPage() {
                           type="number"
                           onWheel={(e) => e.currentTarget.blur()}
                           value={target ?? ''}
-                          placeholder={targetType === 'monthly' && AHA_MOMENT_METRIC_IDS.has(m.id) ? String(DEFAULT_AHA_MONTHLY_TARGET) : '-'}
+                          placeholder={
+                            m.id === 'SO61'
+                              ? String(targetType === 'weekly' ? DEFAULT_COLD_EMAIL_WEEKLY_TARGET : DEFAULT_COLD_EMAIL_MONTHLY_TARGET)
+                              : targetType === 'monthly' && AHA_MOMENT_METRIC_IDS.has(m.id)
+                                ? String(DEFAULT_AHA_MONTHLY_TARGET)
+                                : '-'
+                          }
                           onChange={e => setSalesTargetValues(prev => ({ ...prev, [m.id]: Number(e.target.value) }))}
                           style={{ width: '90px', padding: '6px 10px', border: '1px solid #E5E5E5', borderRadius: '6px', fontSize: '14px', fontWeight: '600', textAlign: 'right', outline: 'none' }}
                           onFocus={e => e.target.style.borderColor = '#FFC947'}

@@ -347,6 +347,8 @@ function buildSalesSheet(rows: any[]) {
           base[label] = v != null ? (typeof v === 'object' && 'value' in (v as object) ? (v as any).value : v) : ''
           const ceBooked = asRecord(row.cold_email).SO56 ?? asRecord(row.cold_email).SO61
           base['Cold Emailing: Meetings Booked'] = ceBooked != null ? (typeof ceBooked === 'object' && 'value' in (ceBooked as object) ? (ceBooked as any).value : ceBooked) : ''
+          const ceTargets = asRecord(row.cold_email).SO61
+          base['Cold Emailing: Targets Achieved - 32000'] = ceTargets != null ? (typeof ceTargets === 'object' && 'value' in (ceTargets as object) ? (ceTargets as any).value : ceTargets) : ''
           continue
         }
         const v = id === 'SO56' ? asRecord(row.meeting_tracker).SO56 : flat[id]

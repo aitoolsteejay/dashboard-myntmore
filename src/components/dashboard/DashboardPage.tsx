@@ -468,17 +468,21 @@ export function DashboardPage() {
     category,
     clientMonthlyTargets,
     clientMtdTotals,
+    client,
+    metricIds,
   }: {
     metrics: any[]
     category: 'content_metrics' | 'leadgen_metrics'
     clientMonthlyTargets: any[]
     clientMtdTotals: Record<string, number>
+    client?: any
+    metricIds?: string[]
   }) => {
-    const rows = MONTHLY_GOAL_METRICS[category]
+    const rows = (metricIds ?? MONTHLY_GOAL_METRICS[category])
       .map(id => metrics.find(m => m.id === id))
       .filter((m): m is any => !!m)
       .map(m => {
-        const target = findTarget(clientMonthlyTargets, m.id, displayWeek.slice(0, 7))
+        const target = findTarget(clientMonthlyTargets, m.id, displayWeek.slice(0, 7), client)
         const targetNum = target !== null ? Number(target) : null
         const mtdVal = clientMtdTotals[m.id] ?? null
         // `targetNum` can legitimately be 0 (a cleared target input saves as
@@ -538,7 +542,8 @@ export function DashboardPage() {
     clientMonthlyTargets,
     clientMtdTotals,
     clientHighScores,
-    tableId
+    tableId,
+    client,
   }: {
     tableId: string,
     metrics: any[],
@@ -548,7 +553,8 @@ export function DashboardPage() {
     clientTargets: any[],
     clientMonthlyTargets: any[],
     clientMtdTotals: Record<string, number>,
-    clientHighScores: HighScore[]
+    clientHighScores: HighScore[],
+    client?: any,
   }) => {
     // `metrics` may already include this client's custom metrics merged in by
     // the caller; buildWeekMetrics needs those passed explicitly too so it
@@ -592,8 +598,8 @@ export function DashboardPage() {
           {metrics.map(m => {
             const current = currentBuilt?.[m.id as keyof typeof currentBuilt] ?? null
             const prev = prevBuilt?.[m.id as keyof typeof prevBuilt] ?? null
-            const target = findTarget(clientTargets, m.id, displayWeek)
-            const monthlyTarget = findTarget(clientMonthlyTargets, m.id, displayWeek.slice(0, 7))
+            const target = findTarget(clientTargets, m.id, displayWeek, client)
+            const monthlyTarget = findTarget(clientMonthlyTargets, m.id, displayWeek.slice(0, 7), client)
             const hs = clientHighScores.find(h => h.metric_id === m.id)
             const bestEver = hs?.lifetime_high ?? null
             const bestEverMonth = hs?.lifetime_high_month ?? null
@@ -2306,6 +2312,7 @@ export function DashboardPage() {
                                       category="content_metrics"
                                       clientMonthlyTargets={clientMonthlyTargets}
                                       clientMtdTotals={clientMtdTotals}
+                                      client={client}
                                     />
                                     <MetricTable
                                       tableId={`${client.id}:content`}
@@ -2317,6 +2324,7 @@ export function DashboardPage() {
                                       clientMonthlyTargets={clientMonthlyTargets}
                                       clientMtdTotals={clientMtdTotals}
                                       clientHighScores={highScores.filter(h => h.client_id === client.id)}
+                                      client={client}
                                     />
                                     </>}
                                   </div>}
@@ -2330,6 +2338,7 @@ export function DashboardPage() {
                                       category="leadgen_metrics"
                                       clientMonthlyTargets={clientMonthlyTargets}
                                       clientMtdTotals={clientMtdTotals}
+                                      client={client}
                                     />
                                     <MetricTable
                                       tableId={`${client.id}:leadgen`}
@@ -2341,6 +2350,7 @@ export function DashboardPage() {
                                       clientMonthlyTargets={clientMonthlyTargets}
                                       clientMtdTotals={clientMtdTotals}
                                       clientHighScores={highScores.filter(h => h.client_id === client.id)}
+                                      client={client}
                                     />
                                     </>}
                                   </div>}
@@ -2365,17 +2375,28 @@ export function DashboardPage() {
                                       <div className="space-y-4">
                                         <BlockHeader id={`${client.id}:cold_email`} title="Cold Emailing" icon={Mail} />
                                         {!collapsedBlocks.has(`${client.id}:cold_email`) && (
-                                          <MetricTable
-                                            tableId={`${client.id}:cold_email`}
-                                            metrics={coldEmailMetrics}
-                                            currentData={currentData}
-                                            prevData={prevData}
-                                            category="leadgen_metrics"
-                                            clientTargets={clientTargets}
-                                            clientMonthlyTargets={clientMonthlyTargets}
-                                            clientMtdTotals={clientMtdTotals}
-                                            clientHighScores={clientHighList}
-                                          />
+                                          <>
+                                            <MonthlyGoalCards
+                                              metrics={coldEmailMetrics}
+                                              category="leadgen_metrics"
+                                              clientMonthlyTargets={clientMonthlyTargets}
+                                              clientMtdTotals={clientMtdTotals}
+                                              client={client}
+                                              metricIds={['L32']}
+                                            />
+                                            <MetricTable
+                                              tableId={`${client.id}:cold_email`}
+                                              metrics={coldEmailMetrics}
+                                              currentData={currentData}
+                                              prevData={prevData}
+                                              category="leadgen_metrics"
+                                              clientTargets={clientTargets}
+                                              clientMonthlyTargets={clientMonthlyTargets}
+                                              clientMtdTotals={clientMtdTotals}
+                                              clientHighScores={clientHighList}
+                                              client={client}
+                                            />
+                                          </>
                                         )}
                                       </div>
                                     )
