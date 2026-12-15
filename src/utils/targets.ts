@@ -25,7 +25,6 @@ export function isColdEmailTargetClient(
   const name = (client.name || '').trim().toLowerCase()
   const company = (client.company || '').trim().toLowerCase()
   return (
-    name.includes('manikandan') ||
     name === 'tj' ||
     name.startsWith('tj ') ||
     name.includes('tejas') ||
@@ -38,6 +37,7 @@ export function findTarget(
   metricId: string,
   period?: string,
   client?: { name?: string | null; company?: string | null } | null,
+  options?: { skipColdEmailDefault?: boolean },
 ): number | null {
   let t = period
     ? rows.find(r => r.metric_id === metricId && r.period === period)
@@ -52,7 +52,7 @@ export function findTarget(
     if (AHA_MOMENT_METRIC_IDS.has(metricId) && period && /^\d{4}-\d{2}$/.test(period)) {
       return DEFAULT_AHA_MONTHLY_TARGET
     }
-    if (metricId === 'SO61' || (metricId === 'L32' && isColdEmailTargetClient(client))) {
+    if ((!options?.skipColdEmailDefault && metricId === 'SO57') || (metricId === 'L32' && isColdEmailTargetClient(client))) {
       if (period && /^\d{4}-\d{2}-\d{2}$/.test(period)) return DEFAULT_COLD_EMAIL_WEEKLY_TARGET
       if (period && /^\d{4}-\d{2}$/.test(period)) return DEFAULT_COLD_EMAIL_MONTHLY_TARGET
     }

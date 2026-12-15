@@ -1296,11 +1296,11 @@ export function DashboardPage() {
   // client Content/Lead Gen metrics, generalized to any metric with
   // hasTarget rather than a hardcoded id list (TJ's channels don't share a
   // fixed curated set the way clients' C01/C03/C09/L10 do).
-  const TJGoalCards = ({ metrics, tjMonthlyTargets, tjMtdTotals }: { metrics: any[], tjMonthlyTargets: any[], tjMtdTotals: Record<string, number> }) => {
+  const TJGoalCards = ({ metrics, tjMonthlyTargets, tjMtdTotals, skipColdEmailDefault }: { metrics: any[], tjMonthlyTargets: any[], tjMtdTotals: Record<string, number>, skipColdEmailDefault?: boolean }) => {
     const rows = metrics
       .filter(m => m.hasTarget)
       .map(m => {
-        const target = findTarget(tjMonthlyTargets, m.id, displayWeek.slice(0, 7))
+        const target = findTarget(tjMonthlyTargets, m.id, displayWeek.slice(0, 7), undefined, { skipColdEmailDefault })
         const targetNum = target !== null ? Number(target) : null
         const mtdVal = tjMtdTotals[m.id] ?? null
         const remaining = targetNum !== null && mtdVal !== null ? Math.max(targetNum - mtdVal, 0) : null
@@ -1365,9 +1365,11 @@ export function DashboardPage() {
     targetSource,
     tableId,
     notes,
+    skipColdEmailDefault,
   }: {
     tableId: string
     notes?: Record<string, string>
+    skipColdEmailDefault?: boolean
     metrics: any[]
     currentData: any
     prevData: any
@@ -1415,7 +1417,7 @@ export function DashboardPage() {
               const unit = m.unit ?? (m.type === 'percentage' ? '%' : undefined)
               const current = tjVal(currentData, m.id)
               const prev = tjVal(prevData, m.id)
-              const sharedTarget = findTarget(tjTargets, m.id, displayWeek)
+              const sharedTarget = findTarget(tjTargets, m.id, displayWeek, undefined, { skipColdEmailDefault })
               const inlineRaw = targetSource?.[m.id]?.target ?? (m.id === 'TJT01' ? targetSource?.TJT02?.value : undefined)
               const inlineTarget = targetSource !== undefined && inlineRaw !== undefined && inlineRaw !== null && inlineRaw !== ''
                 ? Number(inlineRaw)
@@ -1425,7 +1427,7 @@ export function DashboardPage() {
               const target = isMonthlyView ? null : (
                 !isNaN(inlineTarget) && inlineTarget > 0 ? inlineTarget : sharedTarget
               )
-              const monthlyTarget = findTarget(tjMonthlyTargets, m.id, displayWeek.slice(0, 7))
+              const monthlyTarget = findTarget(tjMonthlyTargets, m.id, displayWeek.slice(0, 7), undefined, { skipColdEmailDefault })
               const hs = highs[m.id]
               const bestEver = hs?.value ?? null
               const bestEverMonth = hs?.monthValue ?? null
@@ -1834,10 +1836,10 @@ export function DashboardPage() {
   // One title bar + monthly goal cards + the standard 7-column table — the
   // shared layout every company-wide (non-client) section now uses, matching
   // the per-client Content/Lead Gen metric tables.
-  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource, notes, sectionTargets, sectionMonthlyTargets }: {
+  const renderCompanyBlock = ({ key, title, icon: Icon, metrics, current, prev, mtd, highs, targetSource, notes, sectionTargets, sectionMonthlyTargets, skipColdEmailDefault }: {
     key: string; title: string; icon: any; metrics: any[]; current: any; prev: any
     mtd: Record<string, number>; highs: Record<string, any>; targetSource?: any
-    notes?: Record<string, string>; sectionTargets?: any[]; sectionMonthlyTargets?: any[]
+    notes?: Record<string, string>; sectionTargets?: any[]; sectionMonthlyTargets?: any[]; skipColdEmailDefault?: boolean
   }) => (
     <div key={key} className="space-y-4">
       <BlockHeader id={key} title={title} icon={Icon} />
@@ -1847,6 +1849,7 @@ export function DashboardPage() {
             metrics={metrics.filter(m => m.type !== 'textarea')}
             tjMonthlyTargets={sectionMonthlyTargets ?? tjMonthlyTargets}
             tjMtdTotals={mtd}
+            skipColdEmailDefault={skipColdEmailDefault}
           />
           <CompanyMetricTable
             metrics={metrics.filter(m => m.type !== 'textarea')}
@@ -1859,6 +1862,7 @@ export function DashboardPage() {
             targetSource={targetSource}
             tableId={key}
             notes={notes}
+            skipColdEmailDefault={skipColdEmailDefault}
           />
         </>
       )}
@@ -2053,13 +2057,18 @@ export function DashboardPage() {
                           prev: isMonthlyView ? null : (salesPrev as any)?.[section.key],
                           mtd: monthSalesAgg[section.key],
                           highs: section.id === 'cold_emailing'
-                            ? { ...salesLifetimeHighs, ...(salesLifetimeHighs['cold_email:SO56'] ? { SO56: salesLifetimeHighs['cold_email:SO56'] } : { SO56: undefined as any }) }
+                            ? {
+                                ...salesLifetimeHighs,
+                                ...(salesLifetimeHighs['cold_email:SO56'] ? { SO56: salesLifetimeHighs['cold_email:SO56'] } : { SO56: undefined as any }),
+                                ...(salesLifetimeHighs['cold_email:SO57'] ? { SO57: salesLifetimeHighs['cold_email:SO57'] } : { SO57: undefined as any }),
+                              }
                             : salesLifetimeHighs,
-                          // Meeting Tracker's SO56 ("Booked via Website | AI") shares metric_id SO56
-                          // with Cold Emailing's SO56 ("Meetings Booked"), so keep Cold Emailing's
-                          // target isolated from the read-only Meeting Tracker table.
-                          sectionTargets: section.key === 'meeting_tracker' ? tjTargets.filter(t => t.metric_id !== 'SO56') : undefined,
-                          sectionMonthlyTargets: section.key === 'meeting_tracker' ? tjMonthlyTargets.filter(t => t.metric_id !== 'SO56') : undefined,
+                          // Meeting Tracker's SO56/SO57 ("Booked via Website | AI" / "Booked via WA")
+                          // share metric_ids SO56/SO57 with Cold Emailing ("Meetings Booked" / "Targets Achieved - 32000"),
+                          // so keep Cold Emailing's targets and defaults isolated from Meeting Tracker.
+                          sectionTargets: section.key === 'meeting_tracker' ? tjTargets.filter(t => t.metric_id !== 'SO56' && t.metric_id !== 'SO57') : undefined,
+                          sectionMonthlyTargets: section.key === 'meeting_tracker' ? tjMonthlyTargets.filter(t => t.metric_id !== 'SO56' && t.metric_id !== 'SO57') : undefined,
+                          skipColdEmailDefault: section.key === 'meeting_tracker',
                         }))}
                       </div>
                     ) : (

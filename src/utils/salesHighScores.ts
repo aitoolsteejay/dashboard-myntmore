@@ -78,16 +78,17 @@ export async function fetchSalesLifetimeHighs(): Promise<SalesLifetimeHighs> {
   const percentageIds = new Set(
     SALES_SECTIONS.flatMap(s => s.metrics).filter(m => m.type === 'percentage').map(m => m.id)
   )
-  // Compute cold_email separately from meeting_tracker so Cold Emailing's SO56
-  // ("Meetings Booked") and Meeting Tracker's SO56 ("Booked via Website | AI")
-  // never collide in weekly highs or monthly sums.
+  // Compute cold_email separately from meeting_tracker so Cold Emailing's SO56/SO57
+  // ("Meetings Booked" / "Targets Achieved - 32000") and Meeting Tracker's SO56/SO57
+  // ("Booked via Website | AI" / "Booked via WA") never collide in weekly highs or monthly sums.
   const otherColumns = SALES_COLUMNS.filter(c => c !== 'cold_email')
   const nonColdEmailHighs = computeLifetimeHighs(rows, otherColumns, { averagedIds: percentageIds, cumulativeIds: CUMULATIVE_METRIC_IDS, ratePairs: RATE_PAIRS })
   const coldEmailHighs = computeLifetimeHighs(rows, ['cold_email'], { averagedIds: percentageIds, cumulativeIds: CUMULATIVE_METRIC_IDS, ratePairs: RATE_PAIRS })
-  const { SO56: coldEmailMeetingsHigh, ...restColdEmailHighs } = coldEmailHighs
+  const { SO56: coldEmailMeetingsHigh, SO57: coldEmailTargetsHigh, ...restColdEmailHighs } = coldEmailHighs
   return {
     ...nonColdEmailHighs,
     ...restColdEmailHighs,
     ...(coldEmailMeetingsHigh ? { 'cold_email:SO56': coldEmailMeetingsHigh } : {}),
+    ...(coldEmailTargetsHigh ? { 'cold_email:SO57': coldEmailTargetsHigh } : {}),
   }
 }

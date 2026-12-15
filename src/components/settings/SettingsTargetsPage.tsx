@@ -116,11 +116,11 @@ const COLD_EMAIL_INTERNAL_METRICS = [
   { id: 'SO54', name: 'Positive Reply Rate', auto: true },
   { id: 'SO55', name: 'Replied with OOO', auto: false },
   { id: 'SO56', name: 'Meetings Booked', auto: false },
-  { id: 'SO61', name: 'Targets Achieved - 32000', auto: false },
+  { id: 'SO57', name: 'Targets Achieved - 32000', auto: false },
   { id: 'SO59', name: 'Content Aha Moments', auto: false },
   { id: 'SO60', name: 'Lead Gen Aha Moments', auto: false },
 ]
-const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO56', 'SO61', 'SO59', 'SO60'] // only non-auto ones get targets
+const SALES_TARGET_METRIC_IDS = ['SO50', 'SO51', 'SO53', 'SO55', 'SO56', 'SO57', 'SO59', 'SO60'] // only non-auto ones get targets
 
 export function SettingsTargetsPage() {
   const { user } = useAuth()
@@ -804,7 +804,7 @@ export function SettingsTargetsPage() {
                           onWheel={(e) => e.currentTarget.blur()}
                           value={target ?? ''}
                           placeholder={
-                            m.id === 'SO61'
+                            m.id === 'SO57'
                               ? String(targetType === 'weekly' ? DEFAULT_COLD_EMAIL_WEEKLY_TARGET : DEFAULT_COLD_EMAIL_MONTHLY_TARGET)
                               : targetType === 'monthly' && AHA_MOMENT_METRIC_IDS.has(m.id)
                                 ? String(DEFAULT_AHA_MONTHLY_TARGET)
