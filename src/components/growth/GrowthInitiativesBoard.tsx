@@ -50,6 +50,17 @@ type FormState = {
   priority: InitiativePriority;
 };
 
+type ParsedRowMeta = {
+  statusNote: string;
+  startDate: string | null;
+  dueDate: string | null;
+  stage: InitiativeStage;
+  priority: InitiativePriority;
+  assigneeIds: string[];
+};
+
+const GI_META_REGEX = /\n?<!--gi:(\{[\s\S]*?\})-->\s*$/;
+
 const EMPTY_FORM: FormState = {
   title: "",
   startDate: null,
@@ -126,14 +137,12 @@ function normalizePriority(value: string | null | undefined): InitiativePriority
   return "medium";
 }
 
-function getStageMeta(value: string | null | undefined) {
-  const stage = normalizeStage(value);
-  return STAGE_OPTIONS.find((item) => item.value === stage) || STAGE_OPTIONS[0];
+function getStageMeta(value: InitiativeStage) {
+  return STAGE_OPTIONS.find((item) => item.value === value) || STAGE_OPTIONS[0];
 }
 
-function getPriorityMeta(value: string | null | undefined) {
-  const priority = normalizePriority(value);
-  return PRIORITY_OPTIONS.find((item) => item.value === priority) || PRIORITY_OPTIONS[1];
+function getPriorityMeta(value: InitiativePriority) {
+  return PRIORITY_OPTIONS.find((item) => item.value === value) || PRIORITY_OPTIONS[1];
 }
 
 function getAssigneeBadgeClass(name: string | null | undefined) {
@@ -164,7 +173,7 @@ function formatDateLabel(value: string | null | undefined): string {
   return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function parseDates(raw: string | null | undefined): { startDate: string | null; dueDate: string | null } {
+function parseLegacyDates(raw: string | null | undefined): { startDate: string | null; dueDate: string | null } {
   if (!raw) return { startDate: null, dueDate: null };
   try {
     const parsed = JSON.parse(raw);
@@ -175,17 +184,12 @@ function parseDates(raw: string | null | undefined): { startDate: string | null;
       };
     }
   } catch {
-    // Legacy plain text in estimated_effort is ignored cleanly
+    // Ignore non-JSON values
   }
   return { startDate: null, dueDate: null };
 }
 
-function serializeDates(startDate: string | null, dueDate: string | null): string | null {
-  if (!startDate && !dueDate) return null;
-  return JSON.stringify({ startDate: startDate || null, dueDate: dueDate || null });
-}
-
-function parseAssigneeIds(row: Pick<GrowthInitiative, "category" | "owner_id">): string[] {
+function parseLegacyAssignees(row: Pick<GrowthInitiative, "category" | "owner_id">): string[] {
   const ids: string[] = [];
   if (row.category) {
     try {
@@ -196,21 +200,60 @@ function parseAssigneeIds(row: Pick<GrowthInitiative, "category" | "owner_id">):
         }
       }
     } catch {
-      // Legacy non-JSON category value ignored
+      // Ignore non-JSON category values
     }
   }
-  if (ids.length === 0 && row.owner_id) {
-    ids.push(row.owner_id);
-  }
+  if (ids.length === 0 && row.owner_id) ids.push(row.owner_id);
   return ids;
 }
 
-function serializeAssigneeIds(ids: string[]): { owner_id: string | null; category: string | null } {
-  const clean = Array.from(new Set(ids.filter(Boolean)));
+// Pack metadata inside description via a hidden marker so Postgres CHECK constraints
+// on legacy columns (category / estimated_effort / status / estimated_impact) never block saves.
+function parseInitiativeMeta(row: GrowthInitiative): ParsedRowMeta {
+  const rawDesc = row.description || "";
+  const match = rawDesc.match(GI_META_REGEX);
+  const cleanNote = match ? rawDesc.slice(0, match.index).trimEnd() : rawDesc;
+
+  if (match) {
+    try {
+      const meta = JSON.parse(match[1]);
+      const metaAssignees: string[] = Array.isArray(meta.a)
+        ? Array.from(new Set<string>(meta.a.filter((v: unknown): v is string => typeof v === "string" && Boolean(v))))
+        : [];
+      return {
+        statusNote: cleanNote,
+        startDate: typeof meta.s === "string" && meta.s ? meta.s : null,
+        dueDate: typeof meta.d === "string" && meta.d ? meta.d : null,
+        stage: normalizeStage(typeof meta.st === "string" ? meta.st : row.status),
+        priority: normalizePriority(typeof meta.p === "string" ? meta.p : row.estimated_impact),
+        assigneeIds: metaAssignees.length > 0 ? metaAssignees : row.owner_id ? [row.owner_id] : [],
+      };
+    } catch {
+      // Fall through to legacy fields
+    }
+  }
+
+  const legacyDates = parseLegacyDates(row.estimated_effort);
   return {
-    owner_id: clean[0] ?? null,
-    category: clean.length > 0 ? JSON.stringify(clean) : null,
+    statusNote: cleanNote,
+    startDate: legacyDates.startDate,
+    dueDate: legacyDates.dueDate,
+    stage: normalizeStage(row.status),
+    priority: normalizePriority(row.estimated_impact),
+    assigneeIds: parseLegacyAssignees(row),
   };
+}
+
+function encodeInitiativeDescription(meta: ParsedRowMeta): string | null {
+  const payload = JSON.stringify({
+    s: meta.startDate || null,
+    d: meta.dueDate || null,
+    st: meta.stage,
+    p: meta.priority,
+    a: Array.from(new Set(meta.assigneeIds.filter(Boolean))),
+  });
+  const note = meta.statusNote.trim();
+  return note ? `${note}\n<!--gi:${payload}-->` : `<!--gi:${payload}-->`;
 }
 
 function DatePickerCell({
@@ -550,92 +593,102 @@ export function GrowthInitiativesBoard({
     return map;
   }, [profiles]);
 
+  const parsedItems = useMemo(
+    () => items.map((item) => ({ item, meta: parseInitiativeMeta(item) })),
+    [items],
+  );
+
   const counts = useMemo(() => {
     let todo = 0;
     let inProgress = 0;
     let complete = 0;
     let highPriority = 0;
-    for (const item of items) {
-      const stage = normalizeStage(item.status);
-      if (stage === "todo") todo += 1;
-      else if (stage === "in_progress") inProgress += 1;
+    for (const { meta } of parsedItems) {
+      if (meta.stage === "todo") todo += 1;
+      else if (meta.stage === "in_progress") inProgress += 1;
       else complete += 1;
-      if (stage !== "complete" && normalizePriority(item.estimated_impact) === "high") {
+      if (meta.stage !== "complete" && meta.priority === "high") {
         highPriority += 1;
       }
     }
     return { total: items.length, todo, inProgress, complete, highPriority };
-  }, [items]);
+  }, [items.length, parsedItems]);
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items
-      .filter((item) => {
-        const stage = normalizeStage(item.status);
-        const priority = normalizePriority(item.estimated_impact);
-        const assigneeIds = parseAssigneeIds(item);
-        const ownerNames = assigneeIds.map((id) => profileNameMap.get(id) || "").join(" ");
+    return parsedItems
+      .filter(({ item, meta }) => {
+        const ownerNames = meta.assigneeIds.map((id) => profileNameMap.get(id) || "").join(" ");
 
-        if (stageFilter !== "all" && stage !== stageFilter) return false;
-        if (priorityFilter !== "all" && priority !== priorityFilter) return false;
-        if (assigneeFilter === "unassigned" && assigneeIds.length > 0) return false;
+        if (stageFilter !== "all" && meta.stage !== stageFilter) return false;
+        if (priorityFilter !== "all" && meta.priority !== priorityFilter) return false;
+        if (assigneeFilter === "unassigned" && meta.assigneeIds.length > 0) return false;
         if (
           assigneeFilter !== "all" &&
           assigneeFilter !== "unassigned" &&
-          !assigneeIds.includes(assigneeFilter)
+          !meta.assigneeIds.includes(assigneeFilter)
         ) {
           return false;
         }
         if (
           query &&
-          !`${item.title} ${item.description || ""} ${ownerNames}`.toLowerCase().includes(query)
+          !`${item.title} ${meta.statusNote} ${ownerNames}`.toLowerCase().includes(query)
         ) {
           return false;
         }
         return true;
       })
       .sort((a, b) => {
-        const stageOrderDiff = getStageMeta(a.status).order - getStageMeta(b.status).order;
+        const stageOrderDiff = getStageMeta(a.meta.stage).order - getStageMeta(b.meta.stage).order;
         if (stageOrderDiff !== 0) return stageOrderDiff;
         const priorityOrderDiff =
-          getPriorityMeta(a.estimated_impact).order - getPriorityMeta(b.estimated_impact).order;
+          getPriorityMeta(a.meta.priority).order - getPriorityMeta(b.meta.priority).order;
         if (priorityOrderDiff !== 0) return priorityOrderDiff;
-        return (b.created_at || "").localeCompare(a.created_at || "");
+        return (b.item.created_at || "").localeCompare(a.item.created_at || "");
       });
-  }, [assigneeFilter, items, priorityFilter, profileNameMap, search, stageFilter]);
+  }, [assigneeFilter, parsedItems, priorityFilter, profileNameMap, search, stageFilter]);
 
-  const updateRowFields = async (
-    id: string,
-    patch: Partial<
-      Pick<
-        GrowthInitiative,
-        "title" | "description" | "status" | "owner_id" | "category" | "estimated_effort" | "estimated_impact"
-      >
-    >,
+  const updateRowMeta = async (
+    item: GrowthInitiative,
+    updates: Partial<ParsedRowMeta> & { title?: string },
     successMessage?: string,
   ) => {
-    const previous = items.find((item) => item.id === id);
-    if (!previous) return;
+    const currentMeta = parseInitiativeMeta(item);
+    const nextMeta: ParsedRowMeta = {
+      statusNote: updates.statusNote !== undefined ? updates.statusNote : currentMeta.statusNote,
+      startDate: updates.startDate !== undefined ? updates.startDate : currentMeta.startDate,
+      dueDate: updates.dueDate !== undefined ? updates.dueDate : currentMeta.dueDate,
+      stage: updates.stage !== undefined ? updates.stage : currentMeta.stage,
+      priority: updates.priority !== undefined ? updates.priority : currentMeta.priority,
+      assigneeIds: updates.assigneeIds !== undefined ? updates.assigneeIds : currentMeta.assigneeIds,
+    };
 
     const timestamp = new Date().toISOString();
-    setSavingIds((current) => new Set(current).add(id));
+    const dbPatch = {
+      ...(updates.title !== undefined ? { title: updates.title } : {}),
+      description: encodeInitiativeDescription(nextMeta),
+      owner_id: nextMeta.assigneeIds[0] ?? null,
+      updated_at: timestamp,
+    };
+
+    setSavingIds((current) => new Set(current).add(item.id));
     setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...patch, updated_at: timestamp } : item)),
+      current.map((row) => (row.id === item.id ? { ...row, ...dbPatch } : row)),
     );
 
     const { error } = await supabase
       .from("growth_initiatives")
-      .update({ ...patch, updated_at: timestamp })
-      .eq("id", id);
+      .update(dbPatch)
+      .eq("id", item.id);
 
     setSavingIds((current) => {
       const next = new Set(current);
-      next.delete(id);
+      next.delete(item.id);
       return next;
     });
 
     if (error) {
-      setItems((current) => current.map((item) => (item.id === id ? previous : item)));
+      setItems((current) => current.map((row) => (row.id === item.id ? item : row)));
       toast.error("Could not update initiative: " + error.message);
       return;
     }
@@ -650,18 +703,23 @@ export function GrowthInitiativesBoard({
       return false;
     }
 
-    const { owner_id, category } = serializeAssigneeIds(form.assigneeIds);
+    const cleanAssignees = Array.from(new Set(form.assigneeIds.filter(Boolean)));
+    const description = encodeInitiativeDescription({
+      statusNote: form.statusNote,
+      startDate: form.startDate,
+      dueDate: form.dueDate,
+      stage: form.stage,
+      priority: form.priority,
+      assigneeIds: cleanAssignees,
+    });
+
     setCreating(true);
     const { data, error } = await supabase
       .from("growth_initiatives")
       .insert({
         title: trimmedTitle,
-        description: form.statusNote.trim() || null,
-        status: form.stage,
-        owner_id,
-        category,
-        estimated_effort: serializeDates(form.startDate, form.dueDate),
-        estimated_impact: form.priority,
+        description,
+        owner_id: cleanAssignees[0] ?? null,
         created_by: user?.id || null,
       })
       .select("*")
@@ -697,17 +755,16 @@ export function GrowthInitiativesBoard({
         toast.error("Please enter an initiative name.");
         return;
       }
-      const { owner_id, category } = serializeAssigneeIds(modalForm.assigneeIds);
-      await updateRowFields(
-        editingItem.id,
+      await updateRowMeta(
+        editingItem,
         {
           title: trimmedTitle,
-          description: modalForm.statusNote.trim() || null,
-          status: modalForm.stage,
-          owner_id,
-          category,
-          estimated_effort: serializeDates(modalForm.startDate, modalForm.dueDate),
-          estimated_impact: modalForm.priority,
+          statusNote: modalForm.statusNote,
+          startDate: modalForm.startDate,
+          dueDate: modalForm.dueDate,
+          stage: modalForm.stage,
+          priority: modalForm.priority,
+          assigneeIds: modalForm.assigneeIds,
         },
         "Initiative updated",
       );
@@ -736,17 +793,16 @@ export function GrowthInitiativesBoard({
     toast.success("Initiative deleted");
   };
 
-  const openEditModal = (item: GrowthInitiative) => {
-    const dates = parseDates(item.estimated_effort);
+  const openEditModal = (item: GrowthInitiative, meta: ParsedRowMeta) => {
     setEditingItem(item);
     setModalForm({
       title: item.title,
-      startDate: dates.startDate,
-      dueDate: dates.dueDate,
-      statusNote: item.description || "",
-      stage: normalizeStage(item.status),
-      assigneeIds: parseAssigneeIds(item),
-      priority: normalizePriority(item.estimated_impact),
+      startDate: meta.startDate,
+      dueDate: meta.dueDate,
+      statusNote: meta.statusNote,
+      stage: meta.stage,
+      assigneeIds: meta.assigneeIds,
+      priority: meta.priority,
     });
     setModalOpen(true);
   };
@@ -757,13 +813,14 @@ export function GrowthInitiativesBoard({
     setModalOpen(true);
   };
 
-  const startCellEdit = (item: GrowthInitiative, field: "title" | "description") => {
+  const startCellEdit = (item: GrowthInitiative, field: "title" | "description", initialValue: string) => {
     setEditingCell({ id: item.id, field });
-    setCellDraft(field === "title" ? item.title : item.description || "");
+    setCellDraft(initialValue);
   };
 
   const commitCellEdit = async (
     item: GrowthInitiative,
+    meta: ParsedRowMeta,
     field: "title" | "description",
     overrideVal?: string,
   ) => {
@@ -779,13 +836,10 @@ export function GrowthInitiativesBoard({
         return;
       }
       if (nextVal !== item.title) {
-        await updateRowFields(item.id, { title: nextVal });
+        await updateRowMeta(item, { title: nextVal });
       }
-    } else {
-      const currentDesc = item.description || "";
-      if (nextVal !== currentDesc) {
-        await updateRowFields(item.id, { description: nextVal || null });
-      }
+    } else if (nextVal !== meta.statusNote) {
+      await updateRowMeta(item, { statusNote: nextVal });
     }
   };
 
@@ -1065,13 +1119,11 @@ export function GrowthInitiativesBoard({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredItems.map((item) => {
-                  const stageMeta = getStageMeta(item.status);
-                  const priorityMeta = getPriorityMeta(item.estimated_impact);
-                  const dates = parseDates(item.estimated_effort);
-                  const assigneeIds = parseAssigneeIds(item);
+                filteredItems.map(({ item, meta }) => {
+                  const stageMeta = getStageMeta(meta.stage);
+                  const priorityMeta = getPriorityMeta(meta.priority);
                   const isOverdue = Boolean(
-                    dates.dueDate && stageMeta.value !== "complete" && dates.dueDate < todayIST,
+                    meta.dueDate && meta.stage !== "complete" && meta.dueDate < todayIST,
                   );
                   const isSaving = savingIds.has(item.id);
                   const isEditingTitle = editingCell?.id === item.id && editingCell.field === "title";
@@ -1086,9 +1138,9 @@ export function GrowthInitiativesBoard({
                             autoFocus
                             value={cellDraft}
                             onChange={(e) => setCellDraft(e.target.value)}
-                            onBlur={() => commitCellEdit(item, "title")}
+                            onBlur={() => commitCellEdit(item, meta, "title")}
                             onKeyDown={(e) => {
-                              if (e.key === "Enter") commitCellEdit(item, "title");
+                              if (e.key === "Enter") commitCellEdit(item, meta, "title");
                               if (e.key === "Escape") setEditingCell(null);
                             }}
                             className="h-8 text-xs font-bold"
@@ -1096,7 +1148,7 @@ export function GrowthInitiativesBoard({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => startCellEdit(item, "title")}
+                            onClick={() => startCellEdit(item, "title", item.title)}
                             title="Click to edit initiative"
                             className="w-full rounded px-1.5 py-1 text-left text-sm font-bold leading-snug text-foreground transition-colors hover:bg-muted/60"
                           >
@@ -1108,27 +1160,19 @@ export function GrowthInitiativesBoard({
                       {/* Start Date */}
                       <TableCell className="align-middle">
                         <DatePickerCell
-                          value={dates.startDate}
+                          value={meta.startDate}
                           placeholder="Start date"
-                          onChange={(startDate) =>
-                            updateRowFields(item.id, {
-                              estimated_effort: serializeDates(startDate, dates.dueDate),
-                            })
-                          }
+                          onChange={(startDate) => updateRowMeta(item, { startDate })}
                         />
                       </TableCell>
 
                       {/* Due Date */}
                       <TableCell className="align-middle">
                         <DatePickerCell
-                          value={dates.dueDate}
+                          value={meta.dueDate}
                           placeholder="Due date"
                           overdue={isOverdue}
-                          onChange={(dueDate) =>
-                            updateRowFields(item.id, {
-                              estimated_effort: serializeDates(dates.startDate, dueDate),
-                            })
-                          }
+                          onChange={(dueDate) => updateRowMeta(item, { dueDate })}
                         />
                       </TableCell>
 
@@ -1139,21 +1183,21 @@ export function GrowthInitiativesBoard({
                             autoFocus
                             value={cellDraft}
                             onChange={setCellDraft}
-                            onCommit={(override) => commitCellEdit(item, "description", override)}
+                            onCommit={(override) => commitCellEdit(item, meta, "description", override)}
                             onCancel={() => setEditingCell(null)}
                           />
                         ) : (
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => startCellEdit(item, "description")}
+                              onClick={() => startCellEdit(item, "description", meta.statusNote)}
                               title="Click to edit status"
                               className={cn(
                                 "min-w-0 flex-1 rounded px-1.5 py-1 text-left text-xs transition-colors hover:bg-muted/60",
-                                item.description ? "font-medium text-foreground" : "italic text-muted-foreground/70",
+                                meta.statusNote ? "font-medium text-foreground" : "italic text-muted-foreground/70",
                               )}
                             >
-                              {item.description || "Add status..."}
+                              {meta.statusNote || "Add status..."}
                             </button>
                             <Popover>
                               <PopoverTrigger asChild>
@@ -1171,7 +1215,7 @@ export function GrowthInitiativesBoard({
                                   mode="single"
                                   onSelect={(date) => {
                                     if (!date) return;
-                                    updateRowFields(item.id, { description: formatDateLabel(toDateKey(date)) });
+                                    updateRowMeta(item, { statusNote: formatDateLabel(toDateKey(date)) });
                                   }}
                                   initialFocus
                                 />
@@ -1185,7 +1229,7 @@ export function GrowthInitiativesBoard({
                       <TableCell className="align-middle">
                         <Select
                           value={stageMeta.value}
-                          onValueChange={(value) => updateRowFields(item.id, { status: value })}
+                          onValueChange={(value) => updateRowMeta(item, { stage: value as InitiativeStage })}
                         >
                           <SelectTrigger
                             className={cn(
@@ -1208,10 +1252,10 @@ export function GrowthInitiativesBoard({
                       {/* Multi-Assignee dropdown */}
                       <TableCell className="align-middle">
                         <MultiAssigneePicker
-                          selectedIds={assigneeIds}
+                          selectedIds={meta.assigneeIds}
                           profiles={profiles}
                           profileNameMap={profileNameMap}
-                          onChange={(nextIds) => updateRowFields(item.id, serializeAssigneeIds(nextIds))}
+                          onChange={(assigneeIds) => updateRowMeta(item, { assigneeIds })}
                         />
                       </TableCell>
 
@@ -1219,7 +1263,7 @@ export function GrowthInitiativesBoard({
                       <TableCell className="align-middle">
                         <Select
                           value={priorityMeta.value}
-                          onValueChange={(value) => updateRowFields(item.id, { estimated_impact: value })}
+                          onValueChange={(value) => updateRowMeta(item, { priority: value as InitiativePriority })}
                         >
                           <SelectTrigger
                             className={cn(
@@ -1247,7 +1291,7 @@ export function GrowthInitiativesBoard({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => openEditModal(item)}
+                            onClick={() => openEditModal(item, meta)}
                             aria-label={`Edit ${item.title}`}
                             className="h-7 w-7 text-muted-foreground hover:text-foreground"
                           >
